@@ -1,0 +1,52 @@
+name: Sync runs from intervals.icu
+
+on:
+  schedule:
+    # 23:59 Malaysia time (15:59 UTC) on Sun, Tue, Wed, Thu and Sat: the days the plan can have a run.
+    - cron: '59 15 * * 0,2,3,4,6'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'How many days back to look'
+        default: '14'
+      force:
+        description: 'Rebuild runs that are already saved (1 = yes)'
+        default: '0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: run-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the sync script
+        uses: actions/checkout@v4
+      - name: Get the data branch
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: store
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install cryptography==43.0.3
+      - name: Sync runs
+        env:
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+          CAL_PASSPHRASE: ${{ secrets.CAL_PASSPHRASE }}
+          SYNC_DAYS: ${{ github.event.inputs.days || '14' }}
+          SYNC_FORCE: ${{ github.event.inputs.force || '0' }}
+        run: python sync/icu_sync.py store/data
+      - name: Save new runs
+        working-directory: store
+        run: |
+          git config user.name "workout-sync"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/runs.enc
+          if git diff --cached --quiet; then echo "No new runs."; else git commit -m "Sync runs" && git pull --rebase origin data && git push origin HEAD:data; fi
