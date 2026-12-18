@@ -3,7 +3,9 @@
 My running and gym plan (7 Dec 2026 – Jan 2028) as a website on GitHub Pages.
 
 - Every activity has its own colour. Tap a day to see the workout in tabs: Running, Gym, Mobility and Plyo.
-- Runs sync each night from intervals.icu (Amazfit → Zepp → intervals.icu), with splits, pace, elevation and heart rate.
+- Every activity syncs from intervals.icu (Amazfit → Zepp → intervals.icu): runs, walks, weight training and the rest. Each one keeps everything the intervals.icu API gives: all fields, laps, every data stream, the route, best efforts, heart-rate curve and zones, training load, fitness and fatigue.
+- Gym days start empty. Search for an exercise to add it: the search ignores capitals, plurals and small typos, and shows when you last did it. Use ⋯ → Rename / merge to join two names for the same exercise.
+- Change any day (Change this day): pick another gym session or run, set the km, or swap with another day. Without a change, a day takes the colour of the gym exercises you logged.
 - The log, settings and runs are **encrypted** with my passphrase (AES-GCM). The repository is public, but the data files on the `data` branch cannot be read without the passphrase.
 
 ## How it fits together
@@ -11,8 +13,9 @@ My running and gym plan (7 Dec 2026 – Jan 2028) as a website on GitHub Pages.
 | Part | Where |
 |---|---|
 | The page | `main` branch, served by GitHub Pages |
-| Encrypted log, settings, runs | `data` branch: `data/log.enc`, `data/runs.enc`, `data/salt.json` |
-| Nightly run sync | `.github/workflows/sync.yml` runs `sync/icu_sync.py` at 23:59 Malaysia time on Tue, Wed, Thu, Sat and Sun |
+| Encrypted log and settings | `data` branch: `data/log.enc`, `data/salt.json` |
+| Encrypted synced activities | `data` branch: `data/runs.enc` (a short summary of each) and `data/act/<id>.enc` (all detail, loaded when you open the day) |
+| Nightly sync | `.github/workflows/sync.yml` runs `sync/icu_sync.py` at 23:59 Malaysia time on Tue, Wed, Thu, Sat and Sun |
 
 ## One-time setup
 
@@ -24,13 +27,15 @@ My running and gym plan (7 Dec 2026 – Jan 2028) as a website on GitHub Pages.
 3. **Open the site and choose a passphrase** (8 characters or more). Nobody can recover it.
 4. **Token for saving.** GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token:
    - Repository access: *Only select repositories* → `workout-calender`
-   - Permissions → Repository permissions → **Contents: Read and write**
+   - Permissions → Repository permissions → **Contents: Read and write**, and **Actions: Read and write** if you want the *Sync intervals.icu now* button
    - Copy the token, then on the site open **Customize → Sync and data → GitHub token → Save token**. Do this once on each device you log from.
 5. **Import the old data** (optional): Customize → Sync and data → **Import data file** → pick `workout-data-export.json`.
-6. **Test the sync:** Actions → *Sync runs from intervals.icu* → Run workflow. The log should end with "… new or updated".
+6. **Test the sync:** Actions → *Sync runs from intervals.icu* → Run workflow (or *Sync intervals.icu now* on the site). The log should end with "… new or updated".
 
 ## Notes
 
+- To load older activities, run the workflow by hand with a larger *How many days back* (for example 120). Set *Rebuild* to 1 to fetch everything again.
+- If the sync says `CAL_PASSPHRASE does not open data/runs.enc`, the secret is not the same as the passphrase you type on the site. Update the secret.
 - A device without a token can read everything (after the passphrase) but saves only on that device.
 - "Lock this device" in Customize removes the passphrase key, the token and the local copy from that browser.
 - GitHub can start scheduled runs a little late, and it pauses schedules in repositories with no activity for 60 days. Saving a workout counts as activity.

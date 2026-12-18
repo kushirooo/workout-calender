@@ -223,7 +223,7 @@ def summary(a, sp):
            'dev': str(a.get('device_name') or '')[:60], 'det': 1}
     c = num(a.get('average_cadence'))
     if c:
-        doc['cad'] = round(c * 2 if c < 120 and is_run(a) else c)  # watches report steps per leg
+        doc['cad'] = round(c * 2 if c < 120 and (is_run(a) or 'walk' in str(a.get('type', '')).lower() or 'hike' in str(a.get('type', '')).lower()) else c)  # watches report steps per leg
     g = num(a.get('gap'))
     if g > 0.5:
         doc['gap'] = round(1000 / g)  # grade adjusted pace, seconds per km
