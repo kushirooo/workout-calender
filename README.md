@@ -5,6 +5,10 @@ My running and gym plan (7 Dec 2026 – Jan 2028) as a website on GitHub Pages.
 - Every activity has its own colour. Tap a day to see the workout in tabs: Running, Gym, Mobility and Plyo.
 - Every activity syncs from intervals.icu (Amazfit → Zepp → intervals.icu): runs, walks, weight training and the rest. Each one keeps everything the intervals.icu API gives: all fields, laps, every data stream, the route, best efforts, heart-rate curve and zones, training load, fitness and fatigue.
 - Gym days start empty. Search for an exercise to add it: the search ignores capitals, plurals and small typos, and shows when you last did it. Use ⋯ → Rename / merge to join two names for the same exercise.
+- Warnings, never blocks: a "!" on a day when a change puts a run on a leg day, a hard run the day after heavy legs, plyo the day before the long run, heavy legs in the week before a race, or two hard runs in a row. Every change can be undone.
+- Easy and long runs with more than 20% of the time above 160 bpm get an "HR" mark: too hard for an easy run.
+- Strength log: tap a set number to mark it W (warm-up) or D (drop set). Shows estimated 1RM (Epley, up to 12 reps), PR badges against earlier days, a warning when more than a third of working sets go to failure, and hard sets per muscle for the week (target line at 10).
+- Export from Customize: everything as JSON (can be imported again), sets as CSV, activities as CSV. Export files are not encrypted.
 - Change any day (Change this day): pick another gym session or run, set the km, or swap with another day. Without a change, a day takes the colour of the gym exercises you logged.
 - The log, settings and runs are **encrypted** with my passphrase (AES-GCM). The repository is public, but the data files on the `data` branch cannot be read without the passphrase.
 

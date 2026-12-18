@@ -182,7 +182,7 @@ details.notes ul{margin:0;padding:0 14px 10px 32px;font-size:15px}
 .exe select,.addx select{height:40px;border:1px solid var(--line);background:var(--cell);color:var(--ink);font:15px Inter,sans-serif;padding:0 8px}
 .exb{padding:0 10px 10px}
 .last{font-size:13px;color:var(--mute);margin:0 0 6px}
-.set,.seth{display:grid;grid-template-columns:1.8em minmax(0,1fr) minmax(0,1fr) auto 40px;gap:6px;align-items:center;margin:4px 0}
+.set,.seth{display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(0,1fr) auto 2.4em 36px;gap:6px;align-items:center;margin:4px 0}
 .seth{font-size:12px;color:var(--mute);margin:0}
 .set .n{font-size:13px;color:var(--mute);white-space:nowrap}
 .f{display:flex;align-items:center;border:1px solid var(--line);background:var(--cell);padding-right:8px}
@@ -360,6 +360,33 @@ table.af td:first-child{color:var(--mute);white-space:nowrap}
 .isum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .icub{margin-left:auto;font-size:14px;min-height:38px}
 .svh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* guard rules, easy-run check, strength extras */
+.gw{border:1px solid color-mix(in srgb,#e8a93a 60%,var(--line));border-left:5px solid #e8a93a;background:color-mix(in srgb,#e8a93a 12%,var(--panel));padding:8px 12px;margin:10px 0;font-size:14.5px}
+.gw:empty{display:none}
+.gw ul{margin:4px 0 0;padding-left:20px}
+.gw.hot{border-color:color-mix(in srgb,#d63a3a 55%,var(--line));border-left-color:#d63a3a;background:color-mix(in srgb,#d63a3a 10%,var(--panel))}
+.gw.ok{border-left-color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 10%,var(--panel))}
+.gw .mrow{margin-top:6px}
+.gwm,.hrm{display:inline-grid;place-items:center;font:700 10px/1 Inter,sans-serif;font-style:normal;height:15px;min-width:15px;padding:0 2px;color:#fff;box-shadow:0 0 0 1.5px var(--bg)}
+.gwm{background:#d98a00}
+.hrm{background:#d63a3a}
+.foot .gwm,.foot .hrm,.mn .hrm,.mn .gwm{margin-right:2px}
+.hotl{color:var(--ink);font-weight:600}
+@media(max-width:600px){.gwm,.hrm{height:12px;min-width:12px;font-size:8.5px}}
+.tagb{height:42px;border:1px solid var(--line);background:var(--cell);font:600 14px Inter,sans-serif;color:var(--mute);cursor:pointer;padding:0}
+.tagb.t-w{background:color-mix(in srgb,var(--c-mob) 25%,var(--cell));color:var(--ink)}
+.tagb.t-d{background:color-mix(in srgb,var(--c-qual) 22%,var(--cell));color:var(--ink)}
+.prc{display:flex;justify-content:center}
+.prb{font:700 11px/1 Inter,sans-serif;background:#d4a017;color:#141011;padding:4px 5px;cursor:help}
+.wks{display:grid;gap:5px;margin-top:6px}
+.wsr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2em 2.4em 2.6em;gap:8px;align-items:center;font-size:14px}
+.wsr span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wsb{position:relative;height:16px;background:var(--cell);border:1px solid var(--line)}
+.wsb i{position:absolute;left:0;top:0;bottom:0;background:var(--c-back)}
+.wsb i.lo{background:color-mix(in srgb,var(--c-back) 45%,var(--cell))}
+.wsb em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.wsr b{text-align:right}
+.wsr small{color:var(--mute);font-size:12.5px;text-align:right;white-space:nowrap}
 .zb7 i:nth-child(1){background:#7aa6e0}.zb7 i:nth-child(2){background:#4fb37a}.zb7 i:nth-child(3){background:#c9c23a}.zb7 i:nth-child(4){background:#e8a93a}.zb7 i:nth-child(5){background:#ec7b33}.zb7 i:nth-child(6){background:#de4b3b}.zb7 i:nth-child(7){background:#a3243c}
 </style>
 
@@ -580,6 +607,68 @@ function plan(d){
   return p;
 }
 
+/* ---------- guard rules: warn when the week puts hard running next to heavy legs ---------- */
+const EASY_HR=160, EASY_PCT=20;
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const fmtD=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+let PC=null;  /* plan cache for one render pass */
+const planM=d=>{if(!PC)return plan(d);const k=key(d);if(!PC.has(k))PC.set(k,plan(d));return PC.get(k)};
+const isHardRun=p=>!!(p&&p.km&&(p.t==='q'||p.t==='l'||p.t==='r'));
+function guards(d){
+  const p=planM(d);if(!p)return [];
+  const W=[], pv=planM(addD(d,-1)), nx=planM(addD(d,1));
+  if(p.km&&(p.tpl==='legs'||p.tpl==='rlegs'))W.push(`Run on a leg day (${cn(p.tpl)}). Keep leg days free of running.`);
+  if(p.km&&(p.t==='q'||p.t==='r')&&pv&&pv.tpl==='legs')W.push(`Hard run the day after heavy legs (${fmtD(addD(d,-1))}). Move it, or make it an easy run.`);
+  if(p.ply&&nx&&nx.km&&(nx.t==='l'||nx.t==='r'))W.push(`Plyo the day before the ${nx.t==='r'?'race':'long run'} (${fmtD(addD(d,1))}). Leave 2 days between them.`);
+  if(p.tpl==='legs')for(let i=1;i<=7;i++){const q=planM(addD(d,i));if(q&&q.km&&q.t==='r'){W.push(`Heavy legs ${i} day${i>1?'s':''} before a race (${fmtD(addD(d,i))}). No heavy legs in the last 7 days.`);break}}
+  if(isHardRun(p)){const o=[isHardRun(pv)?fmtD(addD(d,-1)):'',isHardRun(nx)?fmtD(addD(d,1)):''].filter(Boolean);if(o.length)W.push(`Hard runs on back-to-back days (also ${o.join(' and ')}). Put an easy day between them.`)}
+  return W;
+}
+/* ---------- easy runs that were too hard: more than 20% of moving time above 160 bpm ---------- */
+function hotRuns(k,p){
+  if(!p||(p.km&&p.t!=='e'&&p.t!=='l'))return [];
+  const out=[];
+  for(const x of (STR[k]||[]).filter(isRun)){
+    const z=x.zones;if(!Array.isArray(z)||z.length!==5||(x.mov||0)<600)continue;
+    const tot=z.reduce((a,b)=>a+b,0);if(!tot)continue;
+    const pct=(tot-z[0])/tot*100;if(pct>EASY_PCT)out.push({x,pct});
+  }
+  return out;
+}
+const easyRuns=(k,p)=>!p||(p.km&&p.t!=='e'&&p.t!=='l')?0:(STR[k]||[]).filter(x=>isRun(x)&&Array.isArray(x.zones)&&(x.mov||0)>=600).length;
+const hotBanner=h=>`<div class="gw hot" role="note"><b>Too hard for an easy run.</b> ${h.pct<21?h.pct.toFixed(1):Math.round(h.pct)}% of the time was above ${EASY_HR} bpm${h.x.hr?` (avg HR ${h.x.hr})`:''}. Slow down or walk the hills. In the heat, let heart rate set the pace, not the watch's pace.</div>`;
+/* ---------- sets: tags, estimated 1RM, PRs ---------- */
+const TAGN={'':'working set',w:'warm-up',d:'drop set'};
+const isHardSet=s=>s&&s.t!=='w'&&(s.r!=null||s.kg!=null);
+const e1rm=s=>s&&s.kg>0&&s.r>=1&&s.r<=12?(s.r===1?s.kg:s.kg*(1+s.r/30)):null;
+const kgS=v=>String(Math.round(v*10)/10);
+function exHistory(name,before){
+  /* every working/drop set of this exercise on days before `before` (ms), names matched loosely */
+  const nn=nk(name), H=[];
+  for(const k in log){const t=dkT(k);if(t>=before)continue;for(const n in log[k].sets)if(nk(n)===nn)for(const s of log[k].sets[n])if(isHardSet(s)&&s.r>=1)H.push({s,t})}
+  return H;
+}
+function prMap(name,sets,dayT){
+  const H=exHistory(name,dayT), M={};if(!H.length)return {first:sets.some(s=>isHardSet(s)),M};
+  const mk=Math.max(...H.map(h=>h.s.kg??-1)), me=Math.max(0,...H.map(h=>e1rm(h.s)||0));
+  const add=(j,w)=>{(M[j]=M[j]||[]).push(w)};
+  const L=sets.map((s,j)=>({s,j})).filter(o=>isHardSet(o.s)&&o.s.r>=1);
+  const hk=L.filter(o=>o.s.kg!=null&&o.s.kg>mk).sort((a,b)=>b.s.kg-a.s.kg||b.s.r-a.s.r)[0];if(hk)add(hk.j,'heaviest weight');
+  const he=L.filter(o=>(e1rm(o.s)||0)>me+0.01).sort((a,b)=>e1rm(b.s)-e1rm(a.s))[0];if(he)add(he.j,'best estimated 1RM');
+  const hr=L.filter(o=>{const at=H.filter(h=>o.s.kg==null?h.s.kg==null:(h.s.kg??-1)>=o.s.kg);return at.length&&o.s.r>Math.max(...at.map(h=>h.s.r))}).sort((a,b)=>(b.s.kg??0)-(a.s.kg??0)||b.s.r-a.s.r)[0];
+  if(hr)add(hr.j,hr.s.kg==null?'most reps':`most reps at ${kgS(hr.s.kg)} kg or more`);
+  return {first:false,M};
+}
+const LEGG=['Legs','Runner legs','Calves','Hips'], UPPG=['Back','Chest','Shoulders','Biceps','Triceps'];
+function failInfo(k,dl,d){
+  const W=[];let w=0,f=0;const big=new Set(),legF=new Set();
+  for(const n in dl.sets)for(const s of dl.sets[n])if(isHardSet(s)){w++;if(s.f){f++;if(/squat|deadlift|\brdl\b|romanian/i.test(n))big.add(n);if(LEGG.includes(grpOf(n)))legF.add(n)}}
+  if(f>=2&&f>w/3)W.push(`${f} of ${w} working sets went to failure. Aim for a third or fewer: stop most sets 1–3 reps short.`);
+  if(big.size)W.push(`Failure on ${esc([...big].join(', '))}. Avoid failure on squats and deadlifts; save it for the last set of curls, raises and triceps work.`);
+  if(legF.size)for(let i=1;i<=2;i++){const q=planM(addD(d,i));if(q&&q.km&&(q.t==='l'||q.t==='r')){W.push(`<b>Leg sets to failure ${i===1?'the day':'2 days'} before your ${q.t==='r'?'race':'long run'} (${fmtD(addD(d,i))}).</b> Stop leg sets short of failure this close to it.`);break}}
+  return W;
+}
+
 /* ---------- activity colours and settings ---------- */
 const CATS=[['long','Long run'],['easy','Easy run'],['qual','Speed run'],['race','Race'],['legs','Heavy legs'],['back','Back + triceps'],['chest','Chest + arms'],['rlegs','Runner legs'],['plyo','Plyo'],['mob','Mobility'],['rest','Rest'],['strava','Synced']];
 const CK=CATS.map(c=>c[0]);
@@ -661,7 +750,7 @@ const REN={'Chest-supported T-bar row':'Chest-supported T-bar row (wide grip)','
 function norm(v){const o=norm0(v);for(const a in REN)if(o.sets[a]){o.sets[REN[a]]=(o.sets[REN[a]]||[]).concat(o.sets[a]);delete o.sets[a]}return o}
 function norm0(v){
   const o={sets:{},extra:[],run:!!(v&&v.run),chk:[]};
-  if(v&&v.sets&&typeof v.sets==='object')for(const n in v.sets){if(Array.isArray(v.sets[n]))o.sets[String(n).slice(0,80)]=v.sets[n].slice(0,30).map(s=>({r:num(s&&s.r),kg:num(s&&s.kg),f:!!(s&&s.f)}))}
+  if(v&&v.sets&&typeof v.sets==='object')for(const n in v.sets){if(Array.isArray(v.sets[n]))o.sets[String(n).slice(0,80)]=v.sets[n].slice(0,30).map(s=>{const o2={r:num(s&&s.r),kg:num(s&&s.kg),f:!!(s&&s.f)};if(s&&(s.t==='w'||s.t==='d'))o2.t=s.t;return o2})}
   if(v&&Array.isArray(v.extra))o.extra=v.extra.filter(x=>typeof x==='string').map(x=>x.slice(0,60)).slice(0,40);
   if(v&&Array.isArray(v.chk))o.chk=[...new Set(v.chk.filter(x=>typeof x==='string').map(x=>x.slice(0,80)))].slice(0,80);
   if(v&&v.ov&&typeof v.ov==='object'){
@@ -804,7 +893,7 @@ function setStatus(m){statusMsg=m;const el=document.getElementById('st');if(el)e
 /* ---------- view state ---------- */
 const today=new Date();today.setHours(0,0,0,0);
 let sel=today>=START&&today<=END?new Date(today):new Date(START);
-let staleDet=false, curEx=[], hl=null, tabSel=null, editMob=false, editEx=null, notesOpen=null, resetArm=false, renEx=null, editDay=false;
+let staleDet=false, curEx=[], hl=null, tabSel=null, editMob=false, editEx=null, notesOpen=null, resetArm=false, renEx=null, editDay=false, lastUndo=null;
 const collapsed=new Set();
 const det=document.getElementById('det');
 const runCat=p=>p.t==='r'?'race':p.t==='l'?'long':p.t==='q'?'qual':'easy';
@@ -844,11 +933,12 @@ function cell(d){
   const a=acts(p,k), pr=prim(a), vis=a.filter(x=>!S.hide[x.k]), done=isDone(k,p);
   const cls=['c',pr.k==='race'?'race':'',k===key(sel)?'sel':'',k===key(today)?'today':'',hl&&!a.some(x=>x.k===hl)?'dim':''].join(' ');
   const n=p.km?`<span class="num">${p.lab||''}${p.lab==='TT'||p.lab==='3K'?'':p.km}</span>`:'';
-  const sv=STR[k]&&STR[k].length&&!S.hide.strava;
-  return `<button type="button" class="${cls}" style="--ac:var(--c-${pr.k});--on:var(--o-${pr.k})" data-k="${k}" aria-label="${esc(d.toDateString()+': '+a.map(x=>x.l).join(', ')+(p.track?', track day':'')+(done?', logged':''))}"><span class="dt">${d.getDate()}</span><span class="mk">${p.track?TRK:''}${sv?'<i class="svd"></i>':''}${done?'<i class="okd"></i>':''}</span>${n}<span class="g gl">${esc(cellLabel(p))}</span><span class="g gs">${esc(shortLabel(p))}</span><span class="bars">${vis.map(x=>`<i style="--b:var(--c-${x.k})"></i>`).join('')}</span></button>`;
+  const sv=STR[k]&&STR[k].length&&!S.hide.strava, gw=d>=today?guards(d):[], hot=hotRuns(k,p).length;
+  return `<button type="button" class="${cls}" style="--ac:var(--c-${pr.k});--on:var(--o-${pr.k})" data-k="${k}" aria-label="${esc(d.toDateString()+': '+a.map(x=>x.l).join(', ')+(p.track?', track day':'')+(done?', logged':'')+(hot?', easy run too hard':'')+(gw.length?', check: '+gw.join(' '):''))}"><span class="dt">${d.getDate()}</span><span class="mk">${gw.length?'<i class="gwm">!</i>':''}${hot?'<i class="hrm">HR</i>':''}${p.track?TRK:''}${sv?'<i class="svd"></i>':''}${done?'<i class="okd"></i>':''}</span>${n}<span class="g gl">${esc(cellLabel(p))}</span><span class="g gs">${esc(shortLabel(p))}</span><span class="bars">${vis.map(x=>`<i style="--b:var(--c-${x.k})"></i>`).join('')}</span></button>`;
 }
 
 function months(){
+  PC=new Map();
   const out=[], names=['January','February','March','April','May','June','July','August','September','October','November','December'];
   for(let m=0;m<15;m++){
     const y=2026+Math.floor((11+m)/12), mo=(11+m)%12;
@@ -866,24 +956,25 @@ function months(){
     out.push(h+'</div></div>');
   }
   const el=document.getElementById('months'),x=el.scrollLeft;el.innerHTML=out.join('');el.scrollLeft=x;
+  PC=null;
 }
 
 function weekView(){
   const mon=new Date(sel.getFullYear(),sel.getMonth(),sel.getDate()-((sel.getDay()+6)%7));
   const dn=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-  let rows='', wn=null;
+  let rows='', wn=null;PC=new Map();
   for(let i=0;i<7;i++){
     const d=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i), k=key(d), p=plan(d);
     if(!p){rows+=`<li><div class="wr out"><span class="bar"></span><span class="dd">${dn[i]}<b>${d.getDate()}</b></span><span class="tt">Outside the plan</span><span></span></div></li>`;continue}
     wn=p.w;
-    const a=acts(p,k), pr=prim(a), done=isDone(k,p), rk=svRunKm(k);
+    const a=acts(p,k), pr=prim(a), done=isDone(k,p), rk=svRunKm(k), gw=d>=today?guards(d).length:0, hot=hotRuns(k,p).length;
     const cls=['wr',k===key(sel)?'sel':'',k===key(today)?'today':'',hl&&!a.some(x=>x.k===hl)?'dim':''].join(' ');
-    rows+=`<li><button type="button" class="${cls}" style="--ac:var(--c-${pr.k})" data-k="${k}"><span class="bar"></span><span class="dd">${dn[i]}<b>${d.getDate()}</b></span><span><span class="tt">${esc(p.title)}</span><span class="pills">${a.filter(x=>!S.hide[x.k]||x===pr).map(pill).join('')}</span></span><span class="km">${p.track?TRK:''}${done?'<i class="okd"></i>':''}${rk?fmtKm(rk):p.km?(p.lab==='TT'||p.lab==='3K'?p.lab:p.km):''}</span></button></li>`;
+    rows+=`<li><button type="button" class="${cls}" style="--ac:var(--c-${pr.k})" data-k="${k}"><span class="bar"></span><span class="dd">${dn[i]}<b>${d.getDate()}</b></span><span><span class="tt">${esc(p.title)}</span><span class="pills">${a.filter(x=>!S.hide[x.k]||x===pr).map(pill).join('')}</span></span><span class="km">${gw?'<i class="gwm" title="Check this day">!</i>':''}${hot?'<i class="hrm" title="Easy run too hard">HR</i>':''}${p.track?TRK:''}${done?'<i class="okd"></i>':''}${rk?fmtKm(rk):p.km?(p.lab==='TT'||p.lab==='3K'?p.lab:p.km):''}</span></button></li>`;
   }
   const end=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6);
   const f=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
   document.getElementById('wLab').textContent=(wn?'Week '+wn+' · ':'')+f(mon)+' – '+f(end);
-  document.getElementById('wl').innerHTML=rows;
+  document.getElementById('wl').innerHTML=rows;PC=null;
   document.getElementById('wPrev').disabled=mon<=START;
   document.getElementById('wNext').disabled=end>=END;
 }
@@ -891,7 +982,7 @@ function weekView(){
 function legend(){
   const hasSv=svDocs.size>0;
   document.getElementById('legend').innerHTML=CATS.filter(([k])=>k!=='strava'||hasSv).map(([k])=>`<button type="button" class="lg${S.hide[k]?' off':''}" style="--ac:var(--c-${k})" data-hl="${k}" aria-pressed="${hl===k}"><i></i>${esc(cn(k))}</button>`).join('');
-  document.getElementById('foot').innerHTML=`<span>${TRK} Track day</span><span><i class="okd"></i> Logged</span>${hasSv?'<span><i class="svd"></i> Synced run</span>':''}<span>Tap a colour above to highlight those days.</span>`;
+  document.getElementById('foot').innerHTML=`<span>${TRK} Track day</span><span><i class="okd"></i> Logged</span>${hasSv?'<span><i class="svd"></i> Synced activity</span><span><i class="hrm">HR</i> Easy run too hard</span>':''}<span><i class="gwm">!</i> Check this day (hard run next to leg day)</span><span>Tap a colour above to highlight those days.</span>`;
 }
 
 function todayCard(){
@@ -953,7 +1044,8 @@ function lastTime(name){
   if(!best)return '';
   const b=best.filter(s=>s.r!=null||s.kg!=null);
   const ds=new Date(bt).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
-  return `Last time (${ds}): `+b.map(s=>`${s.r??'–'}×${s.kg??'–'}${s.f?' F':''}`).join(', ')+' kg'+(b.some(s=>s.f)?' (F = to failure)':'');
+  const H=exHistory(name,t);let bE=0,bT=0;for(const h of H){const e=e1rm(h.s)||0;if(e>bE){bE=e;bT=h.t}}
+  return `Last time (${ds}): `+b.map(s=>`${s.t==='w'?'W ':s.t==='d'?'D ':''}${s.r??'–'}×${s.kg??'–'}${s.f?' F':''}`).join(', ')+' kg'+(b.some(s=>s.f)?' (F = to failure)':'')+(b.some(s=>s.t)?' (W = warm-up, D = drop set)':'')+(bE?` · best e1RM ${kgS(bE)} kg (${new Date(bT).toLocaleDateString('en-GB',{day:'numeric',month:'short'})})`:'');
 }
 function lastSession(tpl){
   /* exercises from your most recent earlier day of the same kind, to add with one tap */
@@ -1005,7 +1097,8 @@ function runTab(p,k,dl){
   }else h+=`<p class="empty-ex">No run planned on this day.</p>`;
   const L=(STR[k]||[]).filter(isRun), O=(STR[k]||[]).filter(x=>!isRun(x)&&!isGymAct(x));
   h+=`<div class="svb"><div class="svh"><h3>Synced runs</h3>${TOKEN?'<button type="button" class="add icub" data-icu="1">Sync intervals.icu now</button>':''}</div>`;
-  if(L.length)h+=L.map(actBlock).join('');
+  const hm=new Map(hotRuns(k,p).map(o=>[o.x.id,o]));
+  if(L.length)h+=L.map(x=>(hm.has(x.id)?hotBanner(hm.get(x.id)):'')+actBlock(x)).join('');
   else h+=`<p class="mn">${svDocs.size?'No synced run on this day.':'No synced runs yet. They arrive each night from intervals.icu.'}</p>`;
   if(O.length)h+=`<h3 style="margin-top:12px">Other activities</h3>`+O.map(actBlock).join('');
   if(svSync)h+=`<p class="mn">Last sync: ${esc(svSync)}</p>`;
@@ -1150,11 +1243,11 @@ function splitRows(sp,fast,lab,head){
 }
 function weekRuns(){
   const mon=new Date(sel.getFullYear(),sel.getMonth(),sel.getDate()-((sel.getDay()+6)%7)), dn=['M','T','W','T','F','S','S'];
-  const D=[];let tp=0,tr=0,wn=null;
-  for(let i=0;i<7;i++){const d=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i),k=key(d),p=plan(d),pl=p&&p.km?p.km:0,rn=svRunKm(k);if(p)wn=p.w;tp+=pl;tr+=rn;D.push({k,pl,rn,l:dn[i]})}
+  const D=[];let tp=0,tr=0,wn=null,ez=0,hz=0;
+  for(let i=0;i<7;i++){const d=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i),k=key(d),p=plan(d),pl=p&&p.km?p.km:0,rn=svRunKm(k);if(p){wn=p.w;ez+=easyRuns(k,p);hz+=hotRuns(k,p).length}tp+=pl;tr+=rn;D.push({k,pl,rn,l:dn[i]})}
   if(!wn)return '';
   const mx=Math.max(1,...D.map(d=>Math.max(d.pl,d.rn)));
-  return `<div class="wkr"><h3>Week ${wn}: planned vs ran</h3><p class="mn">Planned ${fmtKm(tp)} km · Ran ${fmtKm(tr)} km${tp?` (${Math.round(tr/tp*100)}%)`:''}</p><div class="wkb">${D.map(d=>`<div class="wd${d.k===key(sel)?' sel':''}"><div class="b2"><i class="pl" style="height:${(d.pl/mx*100).toFixed(1)}%"></i><i class="rn" style="height:${(d.rn/mx*100).toFixed(1)}%"></i></div><b>${d.rn?fmtKm(d.rn):''}</b><span>${d.l}</span></div>`).join('')}</div><div class="kl"><span><i style="border:1.5px dashed var(--mute)"></i>Planned km</span><span><i style="background:var(--c-strava)"></i>Ran (synced)</span></div></div>`;
+  return `<div class="wkr"><h3>Week ${wn}: planned vs ran</h3><p class="mn">Planned ${fmtKm(tp)} km · Ran ${fmtKm(tr)} km${tp?` (${Math.round(tr/tp*100)}%)`:''}</p>${ez?`<p class="mn${hz?' hotl':''}">${hz?`<i class="hrm">HR</i> Easy runs too hard this week: ${hz} of ${ez}`:`Easy runs this week: ${ez}, all at an easy heart rate`}</p>`:''}<div class="wkb">${D.map(d=>`<div class="wd${d.k===key(sel)?' sel':''}"><div class="b2"><i class="pl" style="height:${(d.pl/mx*100).toFixed(1)}%"></i><i class="rn" style="height:${(d.rn/mx*100).toFixed(1)}%"></i></div><b>${d.rn?fmtKm(d.rn):''}</b><span>${d.l}</span></div>`).join('')}</div><div class="kl"><span><i style="border:1.5px dashed var(--mute)"></i>Planned km</span><span><i style="background:var(--c-strava)"></i>Ran (synced)</span></div></div>`;
 }
 function paceChart(x,W,H){
   const P=x.pts, X=P.x, n=X.length, L=44,R=12,T=10,B=24, w=W-L-R, h=H-T-B, xm=X[n-1]||1;
@@ -1216,24 +1309,31 @@ function drawCharts(){
   chW=det.clientWidth;
 }
 const roDet=new ResizeObserver(()=>{if(det.clientWidth!==chW)drawCharts()});roDet.observe(det);
-function topSet(L){let b=L[0];for(const s of L)if((s.kg??-1)>(b.kg??-1)||((s.kg??-1)===(b.kg??-1)&&(s.r??0)>(b.r??0)))b=s;return `${b.kg??'–'} kg × ${b.r??'–'}`}
+function topSet(L){L=L.filter(s=>s.t!=='w');if(!L.length)return '–';let b=L[0];for(const s of L)if((s.kg??-1)>(b.kg??-1)||((s.kg??-1)===(b.kg??-1)&&(s.r??0)>(b.r??0)))b=s;return `${b.kg??'–'} kg × ${b.r??'–'}`}
+const prBadge=L=>L&&L.length?`<span class="prb" title="New best: ${esc(L.join(', '))}">PR</span>`:'';
+function exSum(sets,pm){
+  if(!sets.length)return 'No sets yet';
+  const wk=sets.filter(isHardSet), wu=sets.length-sets.filter(s=>s.t!=='w').length, be=Math.max(0,...wk.map(s=>e1rm(s)||0)), nf=wk.filter(s=>s.f).length;
+  const nw=sets.length-wu;
+  return esc([`${nw} working set${nw===1?'':'s'}${wu?` + ${wu} warm-up`:''}`,wk.length?'top '+topSet(wk):'',be?'e1RM '+kgS(be)+' kg':'',nf?`${nf} to failure`:'',pm&&pm.first?'first time':'',pm&&Object.keys(pm.M).length?'new PR':''].filter(Boolean).join(' · '));
+}
 function exHTML(name,i,custom){
   const sets=(log[key(sel)]&&log[key(sel)].sets[name])||[];
   const lt=lastTime(name), cl=collapsed.has(name), ed=editEx===name;
-  const real=sets.filter(s=>s.kg!=null||s.r!=null);
-  const sum=sets.length?`${sets.length} set${sets.length>1?'s':''}${real.length?' · top '+topSet(real):''}${sets.some(s=>s.f)?' · to failure':''}`:'No sets yet';
-  let h=`<div class="ex"><div class="exh"><button type="button" class="exn" data-col="${i}" aria-expanded="${!cl}">${pic(name)}<span><span class="nm">${esc(name)}</span><span class="sm">${esc(sum)}</span></span></button><button type="button" class="exm" data-ed="${i}" aria-expanded="${ed}" aria-label="Options for ${esc(name)}">⋯</button></div>`;
+  const pm=prMap(name,sets,sel.getTime());
+  let h=`<div class="ex"><div class="exh"><button type="button" class="exn" data-col="${i}" aria-expanded="${!cl}">${pic(name)}<span><span class="nm">${esc(name)}</span><span class="sm" id="sm-${i}">${exSum(sets,pm)}</span></span></button><button type="button" class="exm" data-ed="${i}" aria-expanded="${ed}" aria-label="Options for ${esc(name)}">⋯</button></div>`;
   if(ed&&renEx===name)h+=`<div class="exe"><form class="renf" id="renf"><div class="cbx">${cbxInput('rname','New name, or an exercise to merge into')}</div><button class="add" style="margin:0">Rename</button><button type="button" class="rmx" data-rencancel="1">Cancel</button></form><p class="mn" style="margin:0">Moves the sets of “${esc(name)}” on every day to this name. If that exercise already exists, the sets are joined.</p></div>`;
   else if(ed)h+=`<div class="exe"><label>Group <select data-grp="${i}" aria-label="Muscle group for ${esc(name)}">${GROUPS.map(g=>`<option${g===grpOf(name)?' selected':''}>${g}</option>`).join('')}</select></label><button type="button" class="rmx" data-ren="${i}">Rename / merge…</button>${custom?`<button type="button" class="rmx" data-i="${i}">Remove from this day</button>`:''}</div>`;
-  if(!cl)h+=`<div class="exb">${lt?`<p class="last">${esc(lt)}</p>`:''}${sets.length?'<div class="seth" aria-hidden="true"><span>Set</span><span>Reps</span><span>kg</span><span>Fail</span><span></span></div>':''}${sets.map((s,j)=>`<div class="set"><span class="n" aria-hidden="true">${j+1}</span>
+  if(!cl)h+=`<div class="exb">${lt?`<p class="last">${esc(lt)}</p>`:''}${sets.length?'<div class="seth" aria-hidden="true"><span>Set</span><span>Reps</span><span>kg</span><span>Fail</span><span></span><span></span></div>':''}${sets.map((s,j)=>`<div class="set"><button type="button" class="tagb${s.t?' t-'+s.t:''}" data-tag="${i}" data-s="${j}" aria-label="${esc(name)} set ${j+1}: ${TAGN[s.t||'']}. Tap to change to ${TAGN[{'':'w',w:'d',d:''}[s.t||'']]}.">${s.t==='w'?'W':s.t==='d'?'D':j+1}</button>
     <label class="f"><input inputmode="numeric" type="number" min="0" step="1" aria-label="${esc(name)} set ${j+1} reps" data-i="${i}" data-s="${j}" data-f="r" value="${s.r??''}"><span>reps</span></label>
     <label class="f"><input inputmode="decimal" type="number" min="0" step="0.5" aria-label="${esc(name)} set ${j+1} kilograms" data-i="${i}" data-s="${j}" data-f="kg" value="${s.kg??''}"><span>kg</span></label>
     <label class="fl"><input type="checkbox" data-i="${i}" data-s="${j}" data-f="f" aria-label="${esc(name)} set ${j+1} to failure" ${s.f?'checked':''}><span>Fail</span></label>
+    <span class="prc" id="pb-${i}-${j}">${prBadge(pm.M[j])}</span>
     <button type="button" class="del" data-i="${i}" data-s="${j}" aria-label="Delete set ${j+1}">×</button></div>`).join('')}<button type="button" class="add" data-i="${i}">+ Add set</button></div>`;
   return h+'</div>';
 }
 function gymTab(p,k,dl){
-  let h='';
+  let h=`<div class="gw" id="fbox" role="note">${failHTML(k,dl)}</div>`;
   const ga=(STR[k]||[]).filter(isGymAct);
   if(p.did)h+=`<p class="mn">What you worked (from your sets)</p><div class="chips">${p.did.map(m=>`<span class="chip">${esc(m)}</span>`).join('')}</div>`;
   else if(p.mus.length)h+=`<p class="mn">${p.gymSet?'Muscle groups':'Suggested muscle groups'}</p><div class="chips">${p.mus.map(m=>`<span class="chip">${esc(m)}</span>`).join('')}</div>`;
@@ -1245,8 +1345,43 @@ function gymTab(p,k,dl){
   h+=`<form class="addx" id="addx" autocomplete="off"><div class="cbx">${cbxInput('xname','Search or add an exercise')}</div><select id="xgrp" aria-label="Muscle group"><option value="">Auto group</option>${GROUPS.map(g=>`<option>${g}</option>`).join('')}</select><button class="add" style="margin:0">Add</button></form>`;
   const ls=lastSession(p.tpl), qa=ls?ls.names.filter(n=>!curEx.some(c=>nk(c)===nk(n))):[];
   if(qa.length)h+=`<div class="qa"><p class="mn">From your last ${esc(cn(p.tpl))} day (${new Date(dkT(ls.k)).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}). Tap to add:</p><div class="chips">${qa.map(n=>`<button type="button" class="chip" data-qa="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div></div>`;
+  h+=`<div class="wkr" id="wks">${weekSetsHTML()}</div>`;
   if(ga.length)h+=`<details class="svb sec" style="margin-top:16px"><summary>From your watch: ${esc(ga.map(x=>[x.name||fmtType(x.type),x.mov?fmtDur(x.mov):'',x.hr?'avg '+x.hr+' bpm':'',x.cal?x.cal+' kcal':''].filter(Boolean).join(' · ')).join(' + '))}</summary>${ga.map(actBlock).join('')}</details>`;
   return h;
+}
+function failHTML(k,dl){const W=failInfo(k,dl,new Date(dkT(k)));return W.length?`<b>Failure sets</b><ul>${W.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}
+function weekSetsHTML(){
+  /* hard sets (working + drop sets with reps or kg) per main muscle group, Monday to Sunday */
+  const mon=addD(sel,-((sel.getDay()+6)%7));
+  const tally=m=>{const T={};for(let i=0;i<7;i++){const dl=log[key(addD(m,i))];if(!dl)continue;for(const n in dl.sets){const g=grpOf(n);for(const s of dl.sets[n])if(isHardSet(s)){const o=T[g]||(T[g]={n:0,f:0});o.n++;if(s.f)o.f++}}}return T};
+  const A=tally(mon), B=tally(addD(mon,-7));
+  const gs=GROUPS.filter(g=>A[g]||B[g]);
+  const p0=plan(mon)||plan(addD(mon,6));
+  if(!gs.length)return `<h3>Sets per muscle this week</h3><p class="mn">No sets logged this week${p0?' (week '+p0.w+')':''} or last week yet.</p>`;
+  let raceSoon=false, peak=false;
+  for(let i=0;i<7;i++){const q=plan(addD(mon,i));if(q&&(/Peak|Taper/.test(q.ph||'')||q.light))peak=true}
+  for(let i=0;i<49&&!raceSoon;i++){const q=plan(addD(mon,i));if(q&&q.km&&q.t==='r')raceSoon=true}
+  const mx=Math.max(12,...gs.map(g=>(A[g]||{n:0}).n));
+  const legA=LEGG.reduce((a,g)=>a+((A[g]||{}).n||0),0), legB=LEGG.reduce((a,g)=>a+((B[g]||{}).n||0),0);
+  let h=`<h3>Sets per muscle this week</h3><p class="mn">Hard sets (working and drop sets) by each exercise's main group${p0?', week '+p0.w:''}. Line = 10 sets, a good weekly target for muscles you want to grow.</p><div class="wks">`;
+  for(const g of gs){
+    const a=A[g]||{n:0,f:0}, b=(B[g]||{n:0}).n, dlt=a.n-b, up=UPPG.includes(g);
+    h+=`<div class="wsr"><span>${esc(g)}</span><span class="wsb"><i style="width:${(a.n/mx*100).toFixed(1)}%"${up&&a.n<10?' class="lo"':''}></i>${up?`<em style="left:${(10/mx*100).toFixed(1)}%"></em>`:''}</span><b>${a.n}</b><small>${b||a.n?(dlt>0?'+':dlt<0?'−':'±')+Math.abs(dlt):''}</small><small>${a.f?'F '+a.f:''}</small></div>`;
+  }
+  h+=`</div><p class="mn">Change is against last week. F = sets to failure.${UPPG.filter(g=>(A[g]||{n:0}).n<10&&(A[g]||B[g])).length?' Below 10: '+UPPG.filter(g=>(A[g]||{n:0}).n<10&&(A[g]||B[g])).join(', ')+'.':''}</p>`;
+  if(peak||raceSoon){
+    const jump=legB>0&&legA>legB*1.2;
+    h+=`<p class="mn${jump?' hotl':''}">${jump?`<i class="gwm">!</i> Leg sets are up ${Math.round((legA/legB-1)*100)}% on last week. `:''}Hold leg volume steady in the weeks before a race; don't add leg sets now.</p>`;
+  }
+  return h;
+}
+function liveGym(){
+  /* update PR badges, summaries, failure box and weekly sets without redrawing the inputs */
+  if(curTab!=='gym')return;
+  const k=key(sel), dl=log[k];if(!dl)return;
+  curEx.forEach((n,i)=>{const sets=dl.sets[n]||[],pm=prMap(n,sets,sel.getTime()),sm=document.getElementById('sm-'+i);if(sm)sm.innerHTML=exSum(sets,pm);sets.forEach((_,j)=>{const b=document.getElementById(`pb-${i}-${j}`);if(b)b.innerHTML=prBadge(pm.M[j])})});
+  const fb=document.getElementById('fbox');if(fb)fb.innerHTML=failHTML(k,dl);
+  const ws=document.getElementById('wks');if(ws)ws.innerHTML=weekSetsHTML();
 }
 const cbxInput=(id,ph)=>`<input id="${id}" maxlength="60" placeholder="${esc(ph)}" aria-label="${esc(ph)}" role="combobox" aria-expanded="false" aria-controls="${id}-l" aria-autocomplete="list" autocomplete="off" spellcheck="false"><ul class="cbl" id="${id}-l" role="listbox" aria-label="Exercises" hidden></ul>`;
 function ckRow(id,n,a,dl){const on=ckd(dl,id);return `<label class="ck${on?' done':''}"><input type="checkbox" data-ck="${esc(id)}"${on?' checked':''} aria-label="${esc(n)} done">${pic(n)}<span>${esc(n)}</span><b>${esc(a)}</b></label>`}
@@ -1281,8 +1416,16 @@ function chgHTML(p,dl){
   <div class="opt"><span>Gym</span><div class="seg" role="group" aria-label="Gym">${G.map(([v,l])=>`<button type="button" data-ovg="${v}" aria-pressed="${(ov.gym||'')===v}">${esc(l)}</button>`).join('')}</div></div>
   <div class="opt"><span>Run</span><div class="seg" role="group" aria-label="Run">${R.map(([v,l])=>`<button type="button" data-ovr="${v}" aria-pressed="${(ov.run||'')===v}">${esc(l)}</button>`).join('')}</div><label class="tg">km <input class="kmi" id="ovkm" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${ov.km??''}" placeholder="${p.km||''}"></label></div>
   <div class="opt"><span>Swap with another day</span><span class="mrow" style="margin:0"><input type="date" id="swapd" min="${ymd(START)}" max="${ymd(END)}" aria-label="Day to swap with"><button type="button" class="add" id="swapGo" style="margin:0">Swap</button></span></div>
-  <div class="mrow"><button type="button" class="rmx" id="ovReset">Reset to suggested</button></div>
+  <div class="mrow"><button type="button" class="rmx" id="ovReset">Reset to suggested</button></div>${afterHTML()}
   <p class="mn">Without a change here, the day takes the colour of the gym exercises you log. Swap moves each day's workout to the other day.</p></div>`;
+}
+function snapOv(keys){const prev={};for(const k of keys)prev[k]=log[k]&&log[k].ov?Object.assign({},log[k].ov):null;lastUndo={keys,prev}}
+function afterHTML(){
+  if(!lastUndo||!lastUndo.keys.includes(key(sel)))return '';
+  const ks=new Set();
+  for(const k of lastUndo.keys){const d=new Date(dkT(k));for(let i=-1;i<=7;i++)ks.add(key(addD(d,i)))}
+  const rows=[...ks].sort((a,b)=>dkT(a)-dkT(b)).map(k=>{const d=new Date(dkT(k)),g=guards(d);return g.length?`<li><b>${esc(fmtD(d))}:</b> ${g.map(esc).join(' ')}</li>`:''}).filter(Boolean);
+  return `<div class="gw${rows.length?'':' ok'}" role="status"><b>${rows.length?'After this change, check:':'No clashes with leg days or other hard runs nearby.'}</b>${rows.length?`<ul>${rows.join('')}</ul>`:''}<div class="mrow"><button type="button" class="add" id="ovUndo">Undo this change</button></div></div>`;
 }
 function setOv(k,ov){
   const d=dayLog(k), b=basePlan(new Date(dkT(k)));
@@ -1297,6 +1440,7 @@ function wantOf(k){
   return {gym:ov.gym||(b.tpl||'none'),run,km:run==='none'?undefined:(ov.km||(run===runOf(b)?b.km:undefined))};
 }
 function detail(){
+  PC=new Map();
   const p=plan(sel), k=key(sel), dl=log[k]||norm({});
   const ds=sel.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   if(!p){det.innerHTML=`<div class="dh"><p class="d">${esc(ds)}</p><h2>Outside the plan</h2></div>`;curEx=[];return}
@@ -1305,11 +1449,11 @@ function detail(){
   const t=tabSel&&tabs.some(x=>x.id===tabSel)?tabSel:(tabs.some(x=>x.id===defTab(p))?defTab(p):'run');
   curTab=t;
   const tc=tabs.find(x=>x.id===t).c, a=acts(p,k);
-  let h=`<div class="dh"><p class="d">${esc(ds)} · Week ${p.w} · ${esc(p.ph)}${p.cut?' · easy week':''}</p><h2>${esc(p.title)}</h2><div class="pills">${a.map(pill).join('')}</div>${p.changed||p.did?`<p class="pln">Planned: <b>${esc(p.planTitle)}</b>${p.byYou?' · changed by you':p.changed?' · you logged a different session':''}</p>`:''}${p.track?`<p class="trk">${TRK}Track day: go to the track for this session.</p>`:''}<button type="button" class="add chgb" id="chgDay" aria-expanded="${editDay}">${editDay?'Close':'Change this day'}</button>${editDay?chgHTML(p,dl):''}</div>`;
+  let h=`<div class="dh"><p class="d">${esc(ds)} · Week ${p.w} · ${esc(p.ph)}${p.cut?' · easy week':''}</p><h2>${esc(p.title)}</h2><div class="pills">${a.map(pill).join('')}</div>${p.changed||p.did?`<p class="pln">Planned: <b>${esc(p.planTitle)}</b>${p.byYou?' · changed by you':p.changed?' · you logged a different session':''}</p>`:''}${p.track?`<p class="trk">${TRK}Track day: go to the track for this session.</p>`:''}${(g=>g.length?`<div class="gw" role="note"><b>Check this day</b><ul>${g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'')(guards(sel))}<button type="button" class="add chgb" id="chgDay" aria-expanded="${editDay}">${editDay?'Close':'Change this day'}</button>${editDay?chgHTML(p,dl):''}</div>`;
   if(p.notes.length)h+=`<details class="notes" id="notes"${(notesOpen??S.notes)?' open':''}><summary>Coach notes${p.changed?' (original plan)':''} (${p.notes.length})</summary><ul>${p.notes.map(n=>`<li>${n}</li>`).join('')}</ul></details>`;
   h+=`<div class="tabs" role="tablist" aria-label="Workout parts">${tabs.map(x=>`<button type="button" role="tab" id="tab-${x.id}" class="tab${x.none?' none':''}" style="--ac:var(--c-${x.c});--on:var(--o-${x.c})" aria-selected="${x.id===t}" aria-controls="tp" tabindex="${x.id===t?0:-1}" data-tab="${x.id}"><i></i>${x.l}${x.b!=null?`<b>${esc(x.b)}</b>`:''}</button>`).join('')}</div>`;
   h+=`<div class="tp" id="tp" role="tabpanel" aria-labelledby="tab-${t}" style="--ac:var(--c-${tc})">${t==='run'?runTab(p,k,dl):t==='gym'?gymTab(p,k,dl):t==='mob'?mobTab(p,k,dl):plyTab(p,k,dl)}</div><p class="st" id="st">${esc(statusMsg)}</p>`;
-  det.innerHTML=h;staleDet=false;drawCharts();
+  det.innerHTML=h;staleDet=false;PC=null;drawCharts();
 }
 
 function figs(){
@@ -1339,7 +1483,7 @@ function render(){cal();detail();figs();todayCard();legend()}
 function renderAll(){applyS();render();if(S.view==='month')goM(cur,false)}
 
 /* ---------- events: calendar ---------- */
-function setSel(d){if(key(d)!==key(sel)){tabSel=null;editMob=false;editEx=null;renEx=null;editDay=false}sel=d}
+function setSel(d){if(key(d)!==key(sel)){tabSel=null;editMob=false;editEx=null;renEx=null;editDay=false;lastUndo=null}sel=d}
 function pick(k){
   const [y,m,d]=k.split('-').map(Number);
   setSel(new Date(y,m-1,d));
@@ -1372,20 +1516,27 @@ det.addEventListener('click',e=>{
   const k=key(sel), t=e.target.closest('button')||e.target;
   if(t.id==='chgDay'){editDay=!editDay;detail();refocus('#chgDay');return}
   if(t.dataset&&('ovg' in t.dataset||'ovr' in t.dataset)){
-    const ov=Object.assign({},(log[k]&&log[k].ov)||{});
+    snapOv([k]);const ov=Object.assign({},(log[k]&&log[k].ov)||{});
     if('ovg' in t.dataset){if(t.dataset.ovg)ov.gym=t.dataset.ovg;else delete ov.gym}
     else{if(t.dataset.ovr)ov.run=t.dataset.ovr;else{delete ov.run;delete ov.km}if(ov.run==='none')delete ov.km}
     setOv(k,ov);queue(k);render();refocus(`[data-${'ovg' in t.dataset?'ovg':'ovr'}="${'ovg' in t.dataset?t.dataset.ovg:t.dataset.ovr}"]`);return}
-  if(t.id==='ovReset'){setOv(k,null);queue(k);render();refocus('#chgDay');return}
+  if(t.id==='ovUndo'&&lastUndo){
+    for(const k2 of lastUndo.keys){const d=dayLog(k2),o=lastUndo.prev[k2];if(o)d.ov=Object.assign({},o);else delete d.ov;queue(k2)}
+    lastUndo=null;render();setStatus('Change undone.');refocus('#chgDay');return}
+  if(t.id==='ovReset'){snapOv([k]);setOv(k,null);queue(k);render();refocus('#chgDay');return}
   if(t.id==='swapGo'){
     const v=document.getElementById('swapd').value, m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);if(!m)return;
     const d2=new Date(+m[1],+m[2]-1,+m[3]), k2=key(d2);if(!basePlan(d2)||k2===k)return;
-    const a=wantOf(k), b=wantOf(k2);
+    const a=wantOf(k), b=wantOf(k2);snapOv([k,k2]);
     setOv(k,{gym:b.gym,run:b.run,km:b.km});setOv(k2,{gym:a.gym,run:a.run,km:a.km});
     queue(k);queue(k2);render();setStatus(`Swapped with ${d2.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}.`);refocus('#chgDay');return}
   if(t.dataset&&t.dataset.ren!=null){renEx=curEx[+t.dataset.ren];detail();refocus('#rname');return}
   if(t.dataset&&t.dataset.rencancel){renEx=null;detail();return}
   if(t.dataset&&t.dataset.qa){addEx(t.dataset.qa,'');return}
+  if(t.dataset&&t.dataset.tag!=null){
+    const name=curEx[+t.dataset.tag], a=dayLog(k).sets[name], s2=a&&a[+t.dataset.s];if(!s2)return;
+    const nt={'':'w',w:'d',d:''}[s2.t||''];if(nt)s2.t=nt;else delete s2.t;
+    queue(k);cal();detail();figs();refocus(`[data-tag="${t.dataset.tag}"][data-s="${t.dataset.s}"]`);return}
   if(t.dataset&&t.dataset.icu){icuNow();return}
   if(t.dataset&&t.dataset.tab){tabSel=t.dataset.tab;editMob=false;detail();refocus(`#tab-${tabSel}`);return}
   if(t.id==='tick'){const d=dayLog(k);d.run=!d.run;queue(k);render();refocus('#tick');return}
@@ -1425,12 +1576,12 @@ det.addEventListener('input',e=>{
   if(!t.dataset||t.dataset.f==null)return;
   const k=key(sel), name=curEx[+t.dataset.i], a=dayLog(k).sets[name];if(!a||!a[+t.dataset.s])return;
   if(t.dataset.f==='f')a[+t.dataset.s].f=t.checked;else a[+t.dataset.s][t.dataset.f]=num(t.value);
-  queue(k);figs();cal();
+  queue(k);figs();cal();liveGym();
 });
 det.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='ovkm'){
-    const k=key(sel), ov=Object.assign({},(log[k]&&log[k].ov)||{}), v=num(t.value);
+    const k=key(sel);snapOv([k]);const ov=Object.assign({},(log[k]&&log[k].ov)||{}), v=num(t.value);
     if(v&&v<=100){ov.km=v;if(!ov.run||ov.run==='none')ov.run=runOf(plan(sel))!=='none'?runOf(plan(sel)):'easy'}else delete ov.km;
     setOv(k,ov);queue(k);render();refocus('#ovkm');return}
   if(t.dataset&&t.dataset.ck){
@@ -1535,6 +1686,35 @@ async function icuNow(){
   }catch(e){setStatus('Could not reach GitHub. Check your connection.')}
 }
 
+/* ---------- export ---------- */
+const isoK=k=>{const [y,m,d]=k.split('-').map(Number);return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`};
+const stampF=()=>ymd(new Date());
+function download(name,text,type){
+  const u=URL.createObjectURL(new Blob([text],{type}));
+  const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),4000);
+}
+const csvCell=v=>{if(v==null)return '';let x=String(v);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return /[",\n\r]/.test(x)||x!==x.trim()?'"'+x.replace(/"/g,'""')+'"':x};
+const csv=rows=>'\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+function exportJSON(){
+  let runs=null;try{runs=JSON.parse(LSg('wk-runs')||'null')}catch(e){}
+  download(`workout-calendar-${stampF()}.json`,JSON.stringify({app:'workout-calendar',exportedAt:new Date().toISOString(),log,settings:S,runs:runs||{runs:[...svDocs.values()]}},null,1),'application/json');
+  setStatus('Exported everything as JSON.');
+}
+function exportSetsCSV(){
+  const R=[['date','exercise','group','set','tag','reps','kg','to failure','est 1RM kg']];
+  for(const k of Object.keys(log).sort((a,b)=>dkT(a)-dkT(b)))for(const n in log[k].sets)log[k].sets[n].forEach((s2,j)=>{const e=e1rm(s2);R.push([isoK(k),n,grpOf(n),j+1,{w:'warm-up',d:'drop set'}[s2.t]||'working',s2.r,s2.kg,s2.f?'yes':'',s2.t==='w'||!e?'':kgS(e)])});
+  download(`workout-calendar-${stampF()}-sets.csv`,csv(R),'text/csv');setStatus(`Exported ${R.length-1} sets as CSV.`);
+}
+function exportActsCSV(){
+  const R=[['date','time','type','name','km','moving time','pace /km','avg HR','max HR','climb m','load','intensity %','TRIMP','calories','% above 160 bpm','link']];
+  for(const x of [...svDocs.values()].sort((a,b)=>dkT(a.k)-dkT(b.k)||a.tm.localeCompare(b.tm))){
+    const z=x.zones, tot=Array.isArray(z)?z.reduce((a,b)=>a+b,0):0;
+    R.push([isoK(x.k),x.tm,fmtType(x.type),x.name,x.km||'',x.mov?fmtDur(x.mov):'',isRun(x)&&x.km>0&&x.mov?fmtPace(x.mov/x.km):'',x.hr,x.hrMax,x.el||'',x.load,x.int,x.trimp,x.cal,isRun(x)&&tot?Math.round((tot-z[0])/tot*100):'',x.id?runLink(x):'']);
+  }
+  download(`workout-calendar-${stampF()}-activities.csv`,csv(R),'text/csv');setStatus(`Exported ${R.length-1} activities as CSV.`);
+}
+
 /* ---------- customize panel ---------- */
 const cust=document.getElementById('cust'), scrim=document.getElementById('scrim');
 const segH=(key,label,opts)=>`<div class="opt"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${opts.map(([v,l])=>`<button type="button" data-s="${key}" data-v="${v}" aria-pressed="${S[key]===v}">${l}</button>`).join('')}</div></div>`;
@@ -1570,6 +1750,8 @@ function custHTML(){
   <div class="opt" style="display:block"><label for="ghTok"><b>GitHub token</b></label><p class="mn">To save from this device, make a fine-grained token on GitHub (Settings, Developer settings, Personal access tokens) for this repository only, with Contents: Read and write. Add Actions: Read and write too if you want the Sync intervals.icu now button to work. It stays on this device.</p><div class="tokr"><input id="ghTok" type="password" autocomplete="off" placeholder="${TOKEN?'Token saved on this device':'github_pat_…'}"><button type="button" class="add" id="ghSave" style="margin:0">Save token</button></div></div>
   <div class="mrow"><button type="button" class="add" id="syncNow">Sync now</button><button type="button" class="add" id="icuNow">Sync intervals.icu now</button><label class="add impl">Import data file<input type="file" id="impF" accept="application/json,.json" hidden></label><button type="button" class="rmx" id="lockDev">Lock this device</button></div>
   <p class="mn" id="syncSt" role="status">${esc(statusMsg)}</p>
+  <h3>Export</h3><p class="mn">Download a copy of your data. Export files are <b>not encrypted</b>, so keep them private. The JSON file can be imported again above.</p>
+  <div class="mrow"><button type="button" class="add" id="expJson">Everything (JSON)</button><button type="button" class="add" id="expSets">Sets (CSV)</button><button type="button" class="add" id="expActs">Activities (CSV)</button></div>
   <h3>Reset</h3><button type="button" class="add" id="resetS">${resetArm?'Tap again to reset':'Reset colours and look'}</button><p class="mn">Keeps your mobility routines and exercise groups.</p>`;
 }
 function syncCust(){
@@ -1724,6 +1906,9 @@ cust.addEventListener('click',async e=>{
     catch(err){setStatus(err.status===401||err.status===403?'GitHub did not accept the token. Check its repository access and Contents permission.':'Could not check the token. Try Sync now.')}
     return}
   if(t.id==='icuNow'){icuNow();return}
+  if(t.id==='expJson'){exportJSON();return}
+  if(t.id==='expSets'){exportSetsCSV();return}
+  if(t.id==='expActs'){exportActsCSV();return}
   if(t.id==='syncNow'){if(dirty.size||dirtyS)await pushLog();await syncAll();return}
   if(t.id==='lockDev'){
     if(!lockArm){lockArm=true;t.textContent='Tap again to lock this device';return}
