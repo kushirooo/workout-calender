@@ -82,7 +82,8 @@ svg.pic{display:block;flex:none}
 .cbtn{min-height:44px;padding:0 16px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 .cbtn svg{width:18px;height:18px}
 .wrap{display:grid;gap:24px}
-@media(min-width:1000px){.wrap{grid-template-columns:minmax(0,460px) minmax(0,1fr);align-items:start}.log{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+@media(min-width:1000px){.wrap{grid-template-columns:minmax(0,1fr) minmax(340px,430px);align-items:start}.cal{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+@media(min-width:1400px){.top .in{max-width:1440px}.main{max-width:calc(1440px + 10vw)}.wrap{grid-template-columns:minmax(0,1fr) minmax(380px,470px)}}
 @media(max-width:999px){.cal{order:-1}}
 .foot{margin-top:24px;color:var(--mute);font-size:14px;max-width:80ch;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
 .foot span{display:inline-flex;align-items:center;gap:6px}
