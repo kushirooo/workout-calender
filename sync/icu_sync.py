@@ -1,12 +1,17 @@
-"""Nightly sync: intervals.icu runs -> encrypted data/runs.enc for the workout calendar.
+"""Nightly sync: intervals.icu activities -> encrypted files for the workout calendar.
 
 Environment (GitHub Actions secrets):
   INTERVALS_API_KEY     your intervals.icu API key
   INTERVALS_ATHLETE_ID  your athlete id, e.g. i845992
   CAL_PASSPHRASE        the passphrase you use to open the calendar
-Optional: SYNC_DAYS (default 14), SYNC_FORCE=1 to rebuild runs that already exist.
+Optional: SYNC_DAYS (default 14), SYNC_FORCE=1 to rebuild activities that already exist.
 Usage: python3 sync/icu_sync.py <data folder>   (the folder that holds salt.json / runs.enc)
-Runs only. Split rows are [km, moving seconds, avg HR, net elevation m]."""
+
+Writes two levels:
+  runs.enc          index: one short summary per activity (all types), used by the calendar
+  act/<id>.enc      everything intervals.icu has for that activity: every field, laps, groups,
+                    all streams (shrunk to <= 600 points), route, pace curve, HR curve, time at HR, weather.
+Split rows are [km, moving seconds, avg HR, net elevation m]."""
 import base64, datetime, json, math, os, sys, urllib.request, urllib.error
 
 from cryptography.hazmat.primitives import hashes
@@ -14,9 +19,12 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 API = 'https://intervals.icu/api/v1'
+VER = 2
 ZONES = [(0, 160), (161, 174), (175, 180), (181, 190), (191, 400)]  # heart-rate zones from the training plan
+MAXPTS = 600
 DATA = sys.argv[1] if len(sys.argv) > 1 else 'data'
 MYT = datetime.timezone(datetime.timedelta(hours=8))
+SKIP_FIELDS = {'skyline_chart_bytes', 'icu_intervals', 'icu_groups'}
 
 
 # ---------- encryption (same format as the web page: AES-GCM, key from PBKDF2-SHA256) ----------
@@ -40,9 +48,18 @@ def decrypt(aes, text):
 # ---------- intervals.icu ----------
 def get(path):
     auth = base64.b64encode(f"API_KEY:{os.environ['INTERVALS_API_KEY']}".encode()).decode()
-    req = urllib.request.Request(API + path, headers={'Authorization': 'Basic ' + auth, 'Accept': 'application/json'})
+    req = urllib.request.Request(API + path, headers={'Authorization': 'Basic ' + auth, 'Accept': 'application/json',
+                                                     'User-Agent': 'workout-calendar-sync/2 (+https://github.com/kushirooo/workout-calender)'})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.load(r)
+
+
+def try_get(aid, path, what):
+    try:
+        return get(path)
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError) as e:
+        print(aid, what, 'skipped:', getattr(e, 'code', e))
+        return None
 
 
 def num(v, default=0.0):
@@ -51,6 +68,23 @@ def num(v, default=0.0):
         return v if math.isfinite(v) and v >= 0 else default
     except (TypeError, ValueError):
         return default
+
+
+def empty(v):
+    return v is None or v == [] or v == {} or v == ''
+
+
+def clean(obj):
+    """Drop empty fields, keep everything else."""
+    return {k: v for k, v in obj.items() if not empty(v) and k not in SKIP_FIELDS}
+
+
+def rnd(v, d):
+    if isinstance(v, float):
+        if not math.isfinite(v):
+            return None
+        return round(v, d) if d else round(v)
+    return v
 
 
 def interp(xs, ys, x):
@@ -64,22 +98,29 @@ def interp(xs, ys, x):
 
 
 def streams_dict(raw):
+    """{type: data} plus lat/lng from the latlng stream (data = lat, data2 = lng)."""
     if isinstance(raw, dict):
-        raw = [{'type': k, 'data': v.get('data') if isinstance(v, dict) else v} for k, v in raw.items()]
+        raw = [{'type': k, **(v if isinstance(v, dict) else {'data': v})} for k, v in raw.items()]
     out = {}
     for s in raw or []:
-        if isinstance(s, dict) and isinstance(s.get('data'), list) and s['data']:
-            out[s.get('type')] = s['data']
+        if not isinstance(s, dict) or not isinstance(s.get('data'), list) or not s['data']:
+            continue
+        t = s.get('type')
+        if t == 'latlng':
+            if isinstance(s.get('data2'), list) and len(s['data2']) == len(s['data']):
+                out['lat'], out['lng'] = s['data'], s['data2']
+        elif all(v is None or isinstance(v, (int, float)) for v in s['data'][:50]):
+            out[t] = s['data']
     return out
 
 
-def details(s, intervals):
+def splits(s, intervals):
     t, d = s.get('time'), s.get('distance')
     out = {}
     if t and d and len(t) == len(d):
         n = len(t)
         same = lambda a: a if a is not None and len(a) == n else None
-        alt, hr, cad, vel = (same(s.get(k)) for k in ('altitude', 'heartrate', 'cadence', 'velocity_smooth'))
+        alt, hr, vel = (same(s.get(k)) for k in ('altitude', 'heartrate', 'velocity_smooth'))
         d = [num(x) for x in d]
         mt = [0.0] * n  # moving time: count a sample when you move faster than 0.5 m/s
         for i in range(1, n):
@@ -117,16 +158,7 @@ def details(s, intervals):
                     el = round(a1 - a0)
             spl.append([round((m - pd) / 1000, 2), round(tm - pt), round(sh / sw) if sw else None, el])
             pd, pt = m, tm
-        step = max(1, math.ceil(n / 150))
-        idx = list(range(0, n, step))
-        if idx[-1] != n - 1:
-            idx.append(n - 1)
         out['spl'] = spl
-        out['pts'] = {
-            'x': [round(d[i] / 1000, 3) for i in idx],
-            'pace': [round(1000 / vel[i]) if vel and vel[i] and vel[i] > 0.8 else None for i in idx],
-            'alt': [round(alt[i], 1) if alt[i] is not None else None for i in idx] if alt else None,
-            'hr': [round(hr[i]) if hr[i] else None for i in idx] if hr else None}
     # Laps from the watch (intervals.icu "intervals"). 1 km laps give the official HR per km.
     laps = []
     for iv in intervals or []:
@@ -147,30 +179,89 @@ def details(s, intervals):
     return out
 
 
-def build(a):
+DEC = {'lat': 6, 'lng': 6, 'distance': 1, 'time': 0, 'heartrate': 0, 'cadence': 0, 'watts': 0, 'altitude': 1,
+       'fixed_altitude': 1, 'velocity_smooth': 2, 'grade_smooth': 1, 'temp': 1, 'torque': 0, 'stance_time': 0,
+       'vertical_oscillation': 1, 'vertical_ratio': 1, 'step_length': 0, 'respiration': 1}
+
+
+def shrink(s):
+    """All streams on the same <= MAXPTS sample positions."""
+    lens = {len(v) for v in s.values()}
+    if not s or len(lens) != 1:
+        s = {k: v for k, v in s.items() if len(v) == max(lens)} if s else {}
+    if not s:
+        return {}
+    n = len(next(iter(s.values())))
+    step = max(1, math.ceil(n / MAXPTS))
+    idx = list(range(0, n, step))
+    if idx[-1] != n - 1:
+        idx.append(n - 1)
+    out = {}
+    for k, v in s.items():
+        d = DEC.get(k, 2)
+        col = [rnd(float(v[i]), d) if isinstance(v[i], (int, float)) else None for i in idx]
+        if any(x is not None for x in col):
+            out[k] = col
+    return out
+
+
+def is_run(a):
+    return 'run' in str(a.get('type', '')).lower()
+
+
+def summary(a, sp):
     aid = str(a.get('id'))
     when = str(a.get('start_date_local') or '')
-    doc = {'id': aid, 'src': 'icu', 'd': when[:10], 'tm': when[11:16], 'type': str(a.get('type') or 'Run')[:30],
-           'name': str(a.get('name') or 'Run')[:80], 'km': round(num(a.get('distance')) / 1000, 2),
-           'mov': round(num(a.get('moving_time'))), 'ela': round(num(a.get('elapsed_time'))) or None,
-           'el': round(num(a.get('total_elevation_gain'))),
+    mov, km = num(a.get('moving_time')), num(a.get('distance')) / 1000
+    doc = {'id': aid, 'src': 'icu', 'v': VER, 'an': str(a.get('analyzed') or ''), 'd': when[:10], 'tm': when[11:16],
+           'type': str(a.get('type') or 'Workout')[:30], 'name': str(a.get('name') or a.get('type') or 'Activity')[:80],
+           'km': round(km, 2), 'mov': round(mov), 'ela': round(num(a.get('elapsed_time'))) or None,
+           'el': round(num(a.get('total_elevation_gain'))), 'elL': round(num(a.get('total_elevation_loss'))) or None,
            'hr': round(num(a.get('average_heartrate'))) or None, 'hrMax': round(num(a.get('max_heartrate'))) or None,
-           'cal': round(num(a.get('calories'))) or None}
+           'cal': round(num(a.get('calories'))) or None, 'load': round(num(a.get('icu_training_load'))) or None,
+           'int': round(num(a.get('icu_intensity'))) or None, 'trimp': round(num(a.get('trimp'))) or None,
+           'dev': str(a.get('device_name') or '')[:60], 'det': 1}
     c = num(a.get('average_cadence'))
     if c:
-        doc['cad'] = round(c * 2 if c < 120 else c)  # watches report steps per leg
-    try:
-        s = streams_dict(get(f'/activity/{aid}/streams?types=time,distance,altitude,heartrate,cadence,velocity_smooth'))
-    except urllib.error.HTTPError as e:
-        print(aid, 'streams failed', e.code)
-        s = {}
-    try:
-        intervals = get(f'/activity/{aid}?intervals=true').get('icu_intervals') or []
-    except urllib.error.HTTPError as e:
-        print(aid, 'intervals failed', e.code)
-        intervals = []
-    doc.update(details(s, intervals))
+        doc['cad'] = round(c * 2 if c < 120 and is_run(a) else c)  # watches report steps per leg
+    g = num(a.get('gap'))
+    if g > 0.5:
+        doc['gap'] = round(1000 / g)  # grade adjusted pace, seconds per km
+    for k in ('spl', 'zones', 'laps'):
+        if sp.get(k):
+            doc[k] = sp[k]
     return doc
+
+
+def build(a):
+    """Returns (index summary, full detail) for one activity."""
+    aid = str(a.get('id'))
+    full = try_get(aid, f'/activity/{aid}?intervals=true', 'activity') or a
+    raw = try_get(aid, f'/activity/{aid}/streams', 'streams')
+    s = streams_dict(raw)
+    run = is_run(full)
+    sp = splits(s, full.get('icu_intervals')) if run else {}
+    det = {'v': VER, 'id': aid, 'a': clean(full),
+           'iv': [clean(x) for x in full.get('icu_intervals') or []],
+           'grp': [clean(x) for x in full.get('icu_groups') or []],
+           'st': shrink(s), 'n': len(s.get('time') or [])}
+    det.update({k: v for k, v in sp.items()})
+    if s.get('heartrate'):
+        hc = try_get(aid, f'/activity/{aid}/hr-curve', 'hr curve')
+        if hc and hc.get('secs'):
+            det['hrc'] = {'secs': hc['secs'], 'bpm': hc.get('values')}
+        th = try_get(aid, f'/activity/{aid}/time-at-hr', 'time at hr')
+        if th and th.get('secs'):
+            det['tah'] = {'min': th.get('min_bpm'), 'max': th.get('max_bpm'), 'secs': th['secs']}
+    if run and num(full.get('distance')) > 0:
+        pc = try_get(aid, f'/activity/{aid}/pace-curve', 'pace curve')
+        if pc and pc.get('distance'):
+            det['pc'] = {'m': [round(x, 1) for x in pc['distance']], 'secs': pc.get('values')}
+    if full.get('has_weather'):
+        wx = try_get(aid, f'/activity/{aid}/weather-summary', 'weather')
+        if isinstance(wx, dict):
+            det['wx'] = clean(wx)
+    return summary(full, sp), det
 
 
 def main():
@@ -187,20 +278,30 @@ def main():
             sys.exit('CAL_PASSPHRASE does not open data/runs.enc. Use the same passphrase as the calendar.')
     have = {str(r.get('id')): r for r in store.get('runs', [])}
     today = datetime.datetime.now(MYT).date()
-    oldest = today - datetime.timedelta(days=int(os.environ.get('SYNC_DAYS') or 14))
+    days = int(os.environ.get('SYNC_DAYS') or 14)
+    oldest = today - datetime.timedelta(days=days)
     acts = get(f"/athlete/{os.environ['INTERVALS_ATHLETE_ID']}/activities?oldest={oldest}&newest={today}")
-    runs = [a for a in acts if 'run' in str(a.get('type', '')).lower() and num(a.get('distance')) > 0]
     force = os.environ.get('SYNC_FORCE') == '1'
+    os.makedirs(os.path.join(DATA, 'act'), exist_ok=True)
     added = []
-    for a in runs:
-        aid = str(a.get('id'))
-        if aid in have and have[aid].get('spl') and not force:
+    for a in acts:
+        aid = str(a.get('id') or '')
+        if not aid or not a.get('start_date_local'):
             continue
-        doc = build(a)
+        old = have.get(aid)
+        if old and old.get('v') == VER and old.get('an') == str(a.get('analyzed') or '') and not force:
+            continue
+        try:
+            doc, det = build(a)
+        except Exception as e:  # one bad activity must not stop the others
+            print(aid, 'failed:', e)
+            continue
+        open(os.path.join(DATA, 'act', aid + '.enc'), 'w').write(encrypt(aes, det))
         have[aid] = doc
         added.append(doc)
-        print('synced', doc['d'], doc['tm'], doc['name'], doc['km'], 'km', 'splits', len(doc.get('spl', [])), 'avg HR', doc.get('hr'))
-    print(len(runs), 'runs in the last', os.environ.get('SYNC_DAYS') or 14, 'days;', len(added), 'new or updated')
+        print('synced', doc['d'], doc['tm'], doc['type'], doc['name'], doc['km'], 'km', 'streams', len(det['st']),
+              'laps', len(det['iv']), 'avg HR', doc.get('hr'))
+    print(len(acts), 'activities in the last', days, 'days;', len(added), 'new or updated')
     if added:
         store['runs'] = sorted(have.values(), key=lambda r: (r.get('d', ''), r.get('tm', '')))
         store['at'] = datetime.datetime.now(MYT).strftime('%-d %b %Y, %H:%M')

@@ -48,5 +48,5 @@ jobs:
         run: |
           git config user.name "workout-sync"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/runs.enc
-          if git diff --cached --quiet; then echo "No new runs."; else git commit -m "Sync runs" && git pull --rebase origin data && git push origin HEAD:data; fi
+          git add -A data
+          if git diff --cached --quiet; then echo "Nothing new."; else git commit -m "Sync activities" && git pull --rebase origin data && git push origin HEAD:data; fi
