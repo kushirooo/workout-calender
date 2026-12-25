@@ -9,6 +9,8 @@ My running and gym plan (7 Dec 2026 – Jan 2028) as a website on GitHub Pages.
 - Easy and long runs with more than 20% of the time above 160 bpm get an "HR" mark: too hard for an easy run.
 - Strength log: tap a set number to mark it W (warm-up) or D (drop set). Shows estimated 1RM (Epley, up to 12 reps), PR badges against earlier days, a warning when more than a third of working sets go to failure, and hard sets per muscle for the week (target line at 10).
 - Export from Customize: everything as JSON (can be imported again), sets as CSV, activities as CSV. Export files are not encrypted.
+- A day can have up to 4 planned runs, each with its own type (easy, recovery, long, tempo, intervals, hills, time trial, race). Each synced run has a Session type too: by default it follows the plan (hard sessions go to the highest-heart-rate run, a long run to the longest), and you can change it. Only easy, recovery and long runs get the heart-rate check.
+- Days with several synced runs show a run picker that stays at the top while you scroll; only the picked run's details are shown. Other activities are folded into one line each.
 - Change any day (Change this day): pick another gym session or run, set the km, or swap with another day. Without a change, a day takes the colour of the gym exercises you logged.
 - The log, settings and runs are **encrypted** with my passphrase (AES-GCM). The repository is public, but the data files on the `data` branch cannot be read without the passphrase.
 
