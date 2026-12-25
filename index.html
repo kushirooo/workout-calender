@@ -154,6 +154,7 @@ details.notes ul{margin:0;padding:0 14px 10px 32px;font-size:15px}
 .sph b{font-weight:600}
 .wkr{border:1px solid var(--line);padding:10px 12px;margin-top:14px}
 .wkr h3{font-size:22px;margin:0}
+.tp>.wkr:first-child{margin:0 0 14px}
 .wkb{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;height:130px;margin-top:8px}
 .wd{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:0}
 .b2{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px;min-height:0}
@@ -1147,7 +1148,7 @@ function defTab(p){
   return 'run';
 }
 function runTab(p,k,dl){
-  let h='';
+  let h=weekRuns();
   const rk=svRunKm(k), PR=p.runs||[];
   if(p.km&&PR.length>1){
     h+=`<div class="runcs">${PR.map((r,i)=>`<div class="runc sm" style="--ac:var(--c-${KINDS[r.kind].c})"><div><p class="rl">Run ${i+1} · ${esc(r.base&&r.lab?r.g:KINDS[r.kind].l)}</p><span class="km">${r.km}<small> km</small></span></div></div>`).join('')}</div><p class="mn">${PR.length} runs, ${fmtKm(p.km)} km in total.${rk?` Ran ${fmtKm(rk)} km ✓`:''}</p>`;
@@ -1171,7 +1172,7 @@ function runTab(p,k,dl){
   else h+=`<p class="mn">${svDocs.size?'No synced run on this day.':'No synced runs yet. They arrive each night from intervals.icu.'}</p>`;
   if(O.length)h+=`<h3 style="margin-top:12px">Other activities</h3>`+O.map(x=>`<details class="sec oth"><summary>${esc([x.name||fmtType(x.type),x.tm,x.km?fmtKm(x.km)+' km':'',x.mov?fmtDur(x.mov):'',x.hr?'avg '+x.hr+' bpm':''].filter(Boolean).join(' · '))}</summary>${actBlock(x)}</details>`).join('');
   if(svSync)h+=`<p class="mn">Last sync: ${esc(svSync)}</p>`;
-  return h+'</div>'+weekRuns();
+  return h+'</div>';
 }
 const ZN=[['Z1','up to 160','#5b8fd6',0,160],['Z2','161–174','#3aa676',161,174],['Z3','175–180','#e0b13a',175,180],['Z4','181–190','#ec7b33',181,190],['Z5','191+','#d63a3a',191,260]];
 function runBlock(x){
