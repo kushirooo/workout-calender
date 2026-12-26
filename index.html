@@ -565,6 +565,7 @@ function basePlan(d){
   }
   if(ram&&p.k==='std'&&(day.km||day.mus))day.notes=day.notes.concat(day.t==='l'?[RAM.L]:day.t==='q'?[RAM.Q]:day.km?[RAM.E]:[],day.mus?[RAM.G]:[]);
   if(eid)day=wd===2?R('Raya',eid,['Rest day. Enjoy Raya.','Eat well, and drink water too.']):Object.assign(easy(4,['Optional. Very easy, only if you feel good.','No gym and no fast running today.']),{title:eid+': easy 4 km (optional)',g:'Raya'});
+  if(wd===6&&day.t!=='r'&&!day.tpl)day=Object.assign({},day,{tpl:'abs',mus:['Abs','Obliques','Lower back'],title:day.km?`${day.title} + Abs`:'Abs',g:day.km?day.g:'Abs',notes:day.notes.concat(['Abs: 3–4 core exercises, 2–3 sets each. Keep it short, and do it after the run if you run today.'])});
   s.pace=paceFor(day,p,w,wd);
   s.track=day.lab==='I'||day.lab==='TT'||day.lab==='3K';
   if(s.track)day.notes=[day.lab==='TT'?'Run it on the track: 12.5 laps = 5 km.':day.lab==='3K'?'Run it on the track: 7.5 laps = 3 km.':'Run the fast reps on the track: 1 lap = 400 m.'].concat(day.notes);
@@ -575,8 +576,8 @@ function basePlan(d){
 }
 
 /* ---------- the day as it really is: your changes, then what you logged, then the suggested plan ---------- */
-const TPLDEF={legs:{g:'Legs',mus:['Quads','Hamstrings','Glutes','Calves']},back:{g:'Back·Tri',mus:['Back','Triceps','Abs']},chest:{g:'Chest·Arms',mus:['Chest','Shoulders','Biceps','Forearms','Abs']},rlegs:{g:'Legs·Upper',mus:['Hips','Shins','Calves','Quads','Glutes','Chest','Back']}};
-const G2T={Legs:'legs',Calves:'legs','Runner legs':'rlegs',Hips:'rlegs',Back:'back',Triceps:'back',Chest:'chest',Shoulders:'chest',Biceps:'chest',Forearms:'chest'};
+const TPLDEF={legs:{g:'Legs',mus:['Quads','Hamstrings','Glutes','Calves']},back:{g:'Back·Tri',mus:['Back','Triceps','Abs']},chest:{g:'Chest·Arms',mus:['Chest','Shoulders','Biceps','Forearms','Abs']},rlegs:{g:'Legs·Upper',mus:['Hips','Shins','Calves','Quads','Glutes','Chest','Back']},abs:{g:'Abs',mus:['Abs','Obliques','Lower back']}};
+const G2T={Legs:'legs',Calves:'legs','Runner legs':'rlegs',Hips:'rlegs',Back:'back',Triceps:'back',Abs:'abs',Chest:'chest',Shoulders:'chest',Biceps:'chest',Forearms:'chest'};
 /* run session types: t = plan class (e easy, l long, q quality, r race), c = colour category */
 const KINDS={easy:{t:'e',l:'Easy run',s:'Easy',c:'easy'},recovery:{t:'e',l:'Recovery run',s:'Rec',c:'easy'},long:{t:'l',l:'Long run',s:'Long',c:'long'},tempo:{t:'q',lab:'T',l:'Tempo run',s:'Tempo',c:'qual'},intervals:{t:'q',lab:'I',l:'Intervals',s:'Reps',c:'qual'},hills:{t:'q',lab:'H',l:'Hill sprints',s:'Hills',c:'qual'},test:{t:'q',l:'Time trial',s:'Test',c:'qual'},race:{t:'r',l:'Race',s:'Race',c:'race'}};
 const KORD=['easy','recovery','long','tempo','intervals','hills','test','race'], EASYK=['easy','recovery','long'];
@@ -635,7 +636,9 @@ function plan(d){
     p.pace=one&&one.base?b.pace:one&&one.kind===bk&&b.pace?{p:b.pace.p,hr:b.pace.hr}:null;
     if(runs.length)p.g=runs.length>1?runs.map(r=>KINDS[r.kind].s).join('+'):one.g;
   }
-  p.changed=gymCh||runCh;p.byYou=!!(ov&&(ov.gym||ov.run||ov.km||Array.isArray(ov.runs)));
+  let plyCh=false;
+  if(ov&&typeof ov.ply==='boolean'){const want=ov.ply?(b.ply||2):0;if((want>0)!==(b.ply>0)){p.ply=want;plyCh=true}}
+  p.changed=gymCh||runCh||plyCh;p.byYou=!!(ov&&(ov.gym||ov.run||ov.km||Array.isArray(ov.runs)||typeof ov.ply==='boolean'));
   if(p.changed||p.did){
     const rt=!runs.length?'':!runCh&&!b.tpl?b.title:runs.map(r=>`${r.base&&r.lab?r.g:KINDS[r.kind].l} ${r.km} km`).join(' + ');
     const gt=p.did?'Did: '+p.did.join(', '):p.tpl?cn(p.tpl):'';
@@ -727,13 +730,13 @@ function failInfo(k,dl,d){
 }
 
 /* ---------- activity colours and settings ---------- */
-const CATS=[['long','Long run'],['easy','Easy run'],['qual','Speed run'],['race','Race'],['legs','Heavy legs'],['back','Back + triceps'],['chest','Chest + arms'],['rlegs','Runner legs'],['plyo','Plyo'],['mob','Mobility'],['rest','Rest'],['strava','Synced']];
+const CATS=[['long','Long run'],['easy','Easy run'],['qual','Speed run'],['race','Race'],['legs','Heavy legs'],['back','Back + triceps'],['chest','Chest + arms'],['rlegs','Runner legs'],['abs','Abs'],['plyo','Plyo'],['mob','Mobility'],['rest','Rest'],['strava','Synced']];
 const CK=CATS.map(c=>c[0]);
 const PAL={
-  track:{n:'Track',c:{long:'#c63d2a',easy:'#2a6fd6',qual:'#c2187a',race:'#d4a017',legs:'#6d3fc0',back:'#0e8f7e',chest:'#e0701b',rlegs:'#5e9a1a',plyo:'#0aa2c0',mob:'#7a8b99',rest:'#a89f9f',strava:'#fc5200'}},
-  bright:{n:'Bright',c:{long:'#e63946',easy:'#1d7af3',qual:'#d6249f',race:'#f4b400',legs:'#7b2ff7',back:'#00a884',chest:'#ff7a00',rlegs:'#43a047',plyo:'#00b8d9',mob:'#8d99ae',rest:'#b0a8a8',strava:'#fc5200'}},
-  pastel:{n:'Pastel',c:{long:'#f28b82',easy:'#8ab4f8',qual:'#f4a6d7',race:'#fdd663',legs:'#c58af9',back:'#81c995',chest:'#fcad70',rlegs:'#b5d77a',plyo:'#78d9ec',mob:'#aeb8c2',rest:'#d3cccc',strava:'#ff9e6b'}},
-  calm:{n:'Calm',c:{long:'#3f4a5a',easy:'#6b7a8f',qual:'#c63d2a',race:'#c63d2a',legs:'#5b5050',back:'#7d7272',chest:'#9a8f8f',rlegs:'#b0a6a6',plyo:'#d9653f',mob:'#c4bcbc',rest:'#dcd5d5',strava:'#e07a52'}}
+  track:{n:'Track',c:{long:'#c63d2a',easy:'#2a6fd6',qual:'#c2187a',race:'#d4a017',legs:'#6d3fc0',back:'#0e8f7e',chest:'#e0701b',rlegs:'#5e9a1a',abs:'#9c6b3c',plyo:'#0aa2c0',mob:'#7a8b99',rest:'#a89f9f',strava:'#fc5200'}},
+  bright:{n:'Bright',c:{long:'#e63946',easy:'#1d7af3',qual:'#d6249f',race:'#f4b400',legs:'#7b2ff7',back:'#00a884',chest:'#ff7a00',rlegs:'#43a047',abs:'#b07a46',plyo:'#00b8d9',mob:'#8d99ae',rest:'#b0a8a8',strava:'#fc5200'}},
+  pastel:{n:'Pastel',c:{long:'#f28b82',easy:'#8ab4f8',qual:'#f4a6d7',race:'#fdd663',legs:'#c58af9',back:'#81c995',chest:'#fcad70',rlegs:'#b5d77a',abs:'#dcb48c',plyo:'#78d9ec',mob:'#aeb8c2',rest:'#d3cccc',strava:'#ff9e6b'}},
+  calm:{n:'Calm',c:{long:'#3f4a5a',easy:'#6b7a8f',qual:'#c63d2a',race:'#c63d2a',legs:'#5b5050',back:'#7d7272',chest:'#9a8f8f',rlegs:'#b0a6a6',abs:'#8a7a6a',plyo:'#d9653f',mob:'#c4bcbc',rest:'#dcd5d5',strava:'#e07a52'}}
 };
 const ACCS=['#c63d2a','#1f5fd1','#0e8f7e','#6d3fc0','#1b1414'];
 const HDRS=['#c63d2a','#e0701b','#1f5fd1','#0e8f7e','#6d3fc0','#1b1414','#f1ece4'];
@@ -789,14 +792,14 @@ const PG={};
 for(const e of [...LEGS,...BACK,...CHEST,...RLEGS,...FUP])if(!PG[e.n])PG[e.n]=e.g;
 PG['Push-ups']='Chest';PG['Seated cable row']='Back';
 const ALLEX=Object.keys(PG);
-const TPLG={legs:'Legs',back:'Back',chest:'Chest',rlegs:'Runner legs'};
+const TPLG={legs:'Legs',back:'Back',chest:'Chest',rlegs:'Runner legs',abs:'Abs'};
 const GUESS=[[/wrist|forearm|grip/i,'Forearms'],[/tibialis|tib raise|hip flexor|runner/i,'Runner legs'],[/calf|calves/i,'Calves'],[/crunch|abs?\b|plank|sit-?up|core|leg raise/i,'Abs'],[/tricep|push-?down|skull|close.?grip bench|kickback/i,'Triceps'],[/curl/i,'Biceps'],[/shoulder|lateral|overhead|ohp|military|delt|upright/i,'Shoulders'],[/row|pulldown|pull-?up|chin|lat\b|shrug|face pull|deadlift(?!.*romanian)|back ext/i,'Back'],[/bench|chest|pec|fly|flye|dip|push-?up|incline|press/i,'Chest'],[/squat|lunge|leg|hamstring|quad|rdl|romanian|glute|hip thrust|step-?up/i,'Legs'],[/hip/i,'Hips']];
 const guessG=n=>{for(const [re,g] of GUESS)if(re.test(n))return g;return 'Other'};
 const grpOf=n=>S.grp[n]||PG[n]||guessG(n);
 const pic=(n,c)=>S.pics&&window.FIG?window.FIG.svg(n,c||'pic'):'';
 function picFor(p,k){
   if(k==='qual'||k==='race')return p.lab==='H'?'run-hill':'run-fast';
-  return {long:'run',easy:'run',legs:'squat',back:'lat pulldown (wide grip)',chest:'bench press',rlegs:'single-leg rdls',plyo:'pogo jumps',mob:"world's greatest stretch",rest:'rest',strava:'run'}[k]||'rest';
+  return {long:'run',easy:'run',legs:'squat',back:'lat pulldown (wide grip)',chest:'bench press',rlegs:'single-leg rdls',abs:'cable crunch',plyo:'pogo jumps',mob:"world's greatest stretch",rest:'rest',strava:'run'}[k]||'rest';
 }
 
 /* ---------- log state: { "2026-12-7": {sets:{name:[{r,kg,f}]}, extra:[names], run:bool, chk:["m:name","p:name"]} } ---------- */
@@ -812,7 +815,8 @@ function norm0(v){
   if(v&&Array.isArray(v.chk))o.chk=[...new Set(v.chk.filter(x=>typeof x==='string').map(x=>x.slice(0,80)))].slice(0,80);
   if(v&&v.ov&&typeof v.ov==='object'){
     const ov={};
-    if(['legs','back','chest','rlegs','none'].includes(v.ov.gym))ov.gym=v.ov.gym;
+    if(['legs','back','chest','rlegs','abs','none'].includes(v.ov.gym))ov.gym=v.ov.gym;
+    if(typeof v.ov.ply==='boolean')ov.ply=v.ov.ply;
     if(['easy','long','qual','race','none'].includes(v.ov.run))ov.run=v.ov.run;
     const km=num(v.ov.km);if(km!=null&&km>0&&km<=100)ov.km=km;
     if(Array.isArray(v.ov.runs))ov.runs=v.ov.runs.filter(r=>r&&KINDS[r.kind]).slice(0,4).map(r=>{const q=num(r.km);return {kind:r.kind,km:q&&q<=100?q:null}});
@@ -975,7 +979,7 @@ const prim=a=>a.find(x=>!S.hide[x.k]&&x.k!=='strava')||a[0];
 const pill=x=>`<span class="pill" style="--ac:var(--c-${x.k})"><i></i>${esc(x.l)}</span>`;
 const isDone=(k,p)=>hasData(log[k])||!!(p&&p.km&&svRunKm(k)>0);
 const cellLabel=p=>p.pace&&p.pace.s?'~'+p.pace.s:(p.tpl&&S.name[p.tpl])?S.name[p.tpl]:p.g;
-const SHORT={legs:'Legs',back:'Back',chest:'Chest',rlegs:'Legs+'};
+const SHORT={legs:'Legs',back:'Back',chest:'Chest',rlegs:'Legs+',abs:'Abs'};
 const shortName=k=>S.name[k]?S.name[k].split(/\s+/)[0].slice(0,6):SHORT[k];
 function shortLabel(p){
   if(p.t==='r')return 'Race';
@@ -1480,13 +1484,14 @@ const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 function chgHTML(p,dl){
   const b=p.base, ov=dl.ov||{};
   const bk=baseKind(b), bRun=bk?(b.t==='q'&&b.lab?b.g:KINDS[bk].l)+' '+b.km+' km':'no run';
-  const G=[['',`Suggested (${b.tpl?cn(b.tpl):'no gym'})`],['legs',cn('legs')],['back',cn('back')],['chest',cn('chest')],['rlegs',cn('rlegs')],['none','No gym']];
+  const G=[['',`Suggested (${b.tpl?cn(b.tpl):'no gym'})`],['legs',cn('legs')],['back',cn('back')],['chest',cn('chest')],['rlegs',cn('rlegs')],['abs',cn('abs')],['none','No gym']];
   const R=p.runs||[], runOv=Array.isArray(ov.runs)||ov.run||ov.km;
   return `<div class="chg" role="group" aria-label="Change this day">
   <div class="opt"><span>Gym</span><div class="seg" role="group" aria-label="Gym">${G.map(([v,l])=>`<button type="button" data-ovg="${v}" aria-pressed="${(ov.gym||'')===v}">${esc(l)}</button>`).join('')}</div></div>
   <div class="opt" style="display:block"><span>Runs${runOv?'':` <small class="mn">(suggested: ${esc(bRun)})</small>`}</span>
     <div class="rlist">${R.length?R.map((r,i)=>`<div class="rrow"><span class="rn">${i+1}</span><select data-rk="${i}" aria-label="Run ${i+1} type">${KORD.map(kk=>`<option value="${kk}"${kk===r.kind?' selected':''}>${KINDS[kk].l}</option>`).join('')}</select><label class="tg">km <input class="kmi" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" data-rkm="${i}" value="${r.km}" aria-label="Run ${i+1} distance in km"></label><button type="button" class="rdel" data-rdel="${i}" aria-label="Remove run ${i+1}">×</button></div>`).join(''):'<p class="mn" style="margin:4px 0">No run on this day.</p>'}</div>
     <div class="mrow">${R.length<4?'<button type="button" class="add" data-radd="1">+ Add a run</button>':''}${R.length?'<button type="button" class="rmx" data-rnone="1">No run</button>':''}${runOv?`<button type="button" class="rmx" data-rsug="1">Back to suggested (${esc(bRun)})</button>`:''}</div></div>
+  <div class="opt"><span>Plyo</span><label class="tg"><input type="checkbox" id="ovply"${p.ply?' checked':''}> Plyo session on this day${b.ply?' (planned)':''}</label></div>
   <div class="opt"><span>Swap with another day</span><span class="mrow" style="margin:0"><input type="date" id="swapd" min="${ymd(START)}" max="${ymd(END)}" aria-label="Day to swap with"><button type="button" class="add" id="swapGo" style="margin:0">Swap</button></span></div>
   <div class="mrow"><button type="button" class="rmx" id="ovReset">Reset to suggested</button></div>${afterHTML()}
   <p class="mn">Without a change here, the day takes the colour of the gym exercises you log. Swap moves each day's workout to the other day.</p></div>`;
@@ -1509,6 +1514,7 @@ function setOv(k,ov){
   const d=dayLog(k), b=basePlan(new Date(dkT(k)));
   if(ov&&b){
     if(ov.gym===(b.tpl||'none'))delete ov.gym;
+    if(typeof ov.ply==='boolean'&&ov.ply===(b.ply>0))delete ov.ply;
     if(Array.isArray(ov.runs)){delete ov.run;delete ov.km;const bk=baseKind(b);
       if(JSON.stringify(ov.runs.map(r=>[r.kind,r.km||b.km]))===JSON.stringify(bk?[[bk,b.km]]:[]))delete ov.runs}
   }
@@ -1518,7 +1524,8 @@ function setOv(k,ov){
 function wantOf(k){
   /* the workout a day has now (your change or the plan), without what you logged */
   const b=basePlan(new Date(dkT(k))), ov=(log[k]&&log[k].ov)||{};
-  return {gym:ov.gym||(b.tpl||'none'),runs:runSpec(plan(new Date(dkT(k))))};
+  const q=plan(new Date(dkT(k)));
+  return {gym:ov.gym||(b.tpl||'none'),runs:runSpec(q),ply:q.ply>0};
 }
 function detail(){
   PC=new Map();
@@ -1613,7 +1620,7 @@ det.addEventListener('click',e=>{
     const v=document.getElementById('swapd').value, m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);if(!m)return;
     const d2=new Date(+m[1],+m[2]-1,+m[3]), k2=key(d2);if(!basePlan(d2)||k2===k)return;
     const a=wantOf(k), b=wantOf(k2);snapOv([k,k2]);
-    setOv(k,{gym:b.gym,runs:b.runs});setOv(k2,{gym:a.gym,runs:a.runs});
+    setOv(k,{gym:b.gym,runs:b.runs,ply:b.ply});setOv(k2,{gym:a.gym,runs:a.runs,ply:a.ply});
     queue(k);queue(k2);render();setStatus(`Swapped with ${d2.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}.`);refocus('#chgDay');return}
   if(t.dataset&&t.dataset.ren!=null){renEx=curEx[+t.dataset.ren];detail();refocus('#rname');return}
   if(t.dataset&&t.dataset.rencancel){renEx=null;detail();return}
@@ -1665,6 +1672,9 @@ det.addEventListener('input',e=>{
 });
 det.addEventListener('change',e=>{
   const t=e.target;
+  if(t.id==='ovply'){
+    const k=key(sel);snapOv([k]);const ov=Object.assign({},(log[k]&&log[k].ov)||{});
+    ov.ply=t.checked;setOv(k,ov);queue(k);render();refocus('#ovply');return}
   if(t.dataset&&t.dataset.rk!=null){const i=+t.dataset.rk;if(KINDS[t.value]){runEdit(R=>{if(R[i])R[i].kind=t.value});refocus(`[data-rk="${i}"]`)}return}
   if(t.dataset&&t.dataset.rkm!=null){const i=+t.dataset.rkm,v=num(t.value);if(v&&v<=100){runEdit(R=>{if(R[i])R[i].km=v});refocus(`[data-rkm="${i}"]`)}return}
   if(t.dataset&&t.dataset.rt){
