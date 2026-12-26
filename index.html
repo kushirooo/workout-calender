@@ -387,10 +387,17 @@ details.oth>summary{color:var(--ink);font-weight:500;border-top:1px solid var(--
 .gw .mrow{margin-top:6px}
 .gwm,.hrm{display:inline-grid;place-items:center;font:700 10px/1 Inter,sans-serif;font-style:normal;height:15px;min-width:15px;padding:0 2px;color:#fff;box-shadow:0 0 0 1.5px var(--bg)}
 .gwm{background:#d98a00}
+.mpm{display:inline-grid;place-items:center;font:700 10px/1 Inter,sans-serif;font-style:normal;height:15px;min-width:15px;padding:0 2px;box-shadow:0 0 0 1.5px var(--bg)}
+.mm2{background:var(--c-mob);color:var(--o-mob)}
+.mp2{background:var(--c-plyo);color:var(--o-plyo)}
+.mm1,.mp1{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--c-mob),0 0 0 1.5px var(--bg)}
+.mp1{box-shadow:inset 0 0 0 1.5px var(--c-plyo),0 0 0 1.5px var(--bg)}
+.foot .mpm,.wr .km .mpm{margin-right:2px}
+.wr .km{flex-wrap:wrap;justify-content:flex-end}
 .hrm{background:#d63a3a}
 .foot .gwm,.foot .hrm,.mn .hrm,.mn .gwm{margin-right:2px}
 .hotl{color:var(--ink);font-weight:600}
-@media(max-width:600px){.gwm,.hrm{height:12px;min-width:12px;font-size:8.5px}}
+@media(max-width:600px){.gwm,.hrm,.mpm{height:12px;min-width:12px;font-size:8.5px}}
 .tagb{height:42px;border:1px solid var(--line);background:var(--cell);font:600 14px Inter,sans-serif;color:var(--mute);cursor:pointer;padding:0}
 .tagb.t-w{background:color-mix(in srgb,var(--c-mob) 25%,var(--cell));color:var(--ink)}
 .tagb.t-d{background:color-mix(in srgb,var(--c-qual) 22%,var(--cell));color:var(--ink)}
@@ -959,6 +966,18 @@ let sel=today>=START&&today<=END?new Date(today):new Date(START);
 let staleDet=false, curEx=[], hl=null, tabSel=null, editMob=false, editEx=null, notesOpen=null, resetArm=false, renEx=null, editDay=false, lastUndo=null, runSel=null;
 const collapsed=new Set();
 const det=document.getElementById('det');
+/* mobility / plyo done on a day: 0 none, 1 some, 2 all (from the ticked checklist) */
+function mpDone(k,p){
+  const dl=log[k], R={m:0,p:0,mc:0,mt:0,pc:0,pt:0};if(!dl||!dl.chk.length||!p)return R;
+  const st=(c,t,any)=>t?(c?(c>=t?2:1):0):(any?2:0);
+  const M=mobList(p), P=p.ply?plyList(p):[];
+  R.mt=M.length;R.mc=M.filter(([n])=>dl.chk.includes('m:'+n)).length;
+  R.pt=P.length;R.pc=P.filter(r=>dl.chk.includes('p:'+r.n)).length;
+  R.m=st(R.mc,R.mt,dl.chk.some(x=>x.startsWith('m:')));R.p=st(R.pc,R.pt,dl.chk.some(x=>x.startsWith('p:')));
+  return R;
+}
+const mpTxt=(s,c,t)=>s===2?' ✓':s===1?` ${c}/${t}`:'';
+const mpMarks=d=>(d.m?`<i class="mpm mm${d.m}" title="${cn('mob')} ${d.m===2?'done':d.mc+' of '+d.mt+' done'}">M</i>`:'')+(d.p?`<i class="mpm mp${d.p}" title="${cn('plyo')} ${d.p===2?'done':d.pc+' of '+d.pt+' done'}">P</i>`:'');
 const runCat=p=>p.t==='r'?'race':p.t==='l'?'long':p.t==='q'?'qual':'easy';
 function acts(p,k){
   const a=[];
@@ -970,8 +989,9 @@ function acts(p,k){
   else if(S.order==='gym'){gym&&a.push(gym);a.push(...run)}
   else{a.push(...run);gym&&a.push(gym)}
   if(!run.length&&!gym)a.push({k:'rest',l:p.title});
-  if(p.ply)a.push({k:'plyo',l:cn('plyo')});
-  if(p.mob)a.push({k:'mob',l:cn('mob')+' '+p.mob});
+  const md=mpDone(k,p);
+  if(p.ply)a.push({k:'plyo',l:cn('plyo')+mpTxt(md.p,md.pc,md.pt)});
+  if(p.mob)a.push({k:'mob',l:cn('mob')+' '+p.mob+mpTxt(md.m,md.mc,md.mt)});
   const sv=STR[k];if(sv&&sv.length)a.push({k:'strava',l:cn('strava')+': '+svSum(sv)});
   return a;
 }
@@ -999,7 +1019,7 @@ function cell(d){
   const cls=['c',pr.k==='race'?'race':'',k===key(sel)?'sel':'',k===key(today)?'today':'',hl&&!a.some(x=>x.k===hl)?'dim':''].join(' ');
   const n=p.km?`<span class="num">${p.runs&&p.runs.length>1?p.runs.map(r=>r.km).join('+'):(p.lab||'')+(p.lab==='TT'||p.lab==='3K'?'':p.km)}</span>`:'';
   const sv=STR[k]&&STR[k].length&&!S.hide.strava, gw=d>=today?guards(d):[], hot=hotRuns(k,p).length;
-  return `<button type="button" class="${cls}" style="--ac:var(--c-${pr.k});--on:var(--o-${pr.k})" data-k="${k}" aria-label="${esc(d.toDateString()+': '+a.map(x=>x.l).join(', ')+(p.track?', track day':'')+(done?', logged':'')+(hot?', easy run too hard':'')+(gw.length?', check: '+gw.join(' '):''))}"><span class="dt">${d.getDate()}</span><span class="mk">${gw.length?'<i class="gwm">!</i>':''}${hot?'<i class="hrm">HR</i>':''}${p.track?TRK:''}${sv?'<i class="svd"></i>':''}${done?'<i class="okd"></i>':''}</span>${n}<span class="g gl">${esc(cellLabel(p))}</span><span class="g gs">${esc(shortLabel(p))}</span><span class="bars">${vis.map(x=>`<i style="--b:var(--c-${x.k})"></i>`).join('')}</span></button>`;
+  return `<button type="button" class="${cls}" style="--ac:var(--c-${pr.k});--on:var(--o-${pr.k})" data-k="${k}" aria-label="${esc(d.toDateString()+': '+a.map(x=>x.l).join(', ')+(p.track?', track day':'')+(done?', logged':'')+(hot?', easy run too hard':'')+(gw.length?', check: '+gw.join(' '):''))}"><span class="dt">${d.getDate()}</span><span class="mk">${mpMarks(mpDone(k,p))}${gw.length?'<i class="gwm">!</i>':''}${hot?'<i class="hrm">HR</i>':''}${p.track?TRK:''}${sv?'<i class="svd"></i>':''}${done?'<i class="okd"></i>':''}</span>${n}<span class="g gl">${esc(cellLabel(p))}</span><span class="g gs">${esc(shortLabel(p))}</span><span class="bars">${vis.map(x=>`<i style="--b:var(--c-${x.k})"></i>`).join('')}</span></button>`;
 }
 
 function months(){
@@ -1034,7 +1054,7 @@ function weekView(){
     wn=p.w;
     const a=acts(p,k), pr=prim(a), done=isDone(k,p), rk=svRunKm(k), gw=d>=today?guards(d).length:0, hot=hotRuns(k,p).length;
     const cls=['wr',k===key(sel)?'sel':'',k===key(today)?'today':'',hl&&!a.some(x=>x.k===hl)?'dim':''].join(' ');
-    rows+=`<li><button type="button" class="${cls}" style="--ac:var(--c-${pr.k})" data-k="${k}"><span class="bar"></span><span class="dd">${dn[i]}<b>${d.getDate()}</b></span><span><span class="tt">${esc(p.title)}</span><span class="pills">${a.filter(x=>!S.hide[x.k]||x===pr).map(pill).join('')}</span></span><span class="km">${gw?'<i class="gwm" title="Check this day">!</i>':''}${hot?'<i class="hrm" title="Easy run too hard">HR</i>':''}${p.track?TRK:''}${done?'<i class="okd"></i>':''}${rk?fmtKm(rk):p.km?(p.lab==='TT'||p.lab==='3K'?p.lab:p.km):''}</span></button></li>`;
+    rows+=`<li><button type="button" class="${cls}" style="--ac:var(--c-${pr.k})" data-k="${k}"><span class="bar"></span><span class="dd">${dn[i]}<b>${d.getDate()}</b></span><span><span class="tt">${esc(p.title)}</span><span class="pills">${a.filter(x=>!S.hide[x.k]||x===pr).map(pill).join('')}</span></span><span class="km">${mpMarks(mpDone(k,p))}${gw?'<i class="gwm" title="Check this day">!</i>':''}${hot?'<i class="hrm" title="Easy run too hard">HR</i>':''}${p.track?TRK:''}${done?'<i class="okd"></i>':''}${rk?fmtKm(rk):p.km?(p.lab==='TT'||p.lab==='3K'?p.lab:p.km):''}</span></button></li>`;
   }
   const end=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6);
   const f=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
@@ -1047,7 +1067,7 @@ function weekView(){
 function legend(){
   const hasSv=svDocs.size>0;
   document.getElementById('legend').innerHTML=CATS.filter(([k])=>k!=='strava'||hasSv).map(([k])=>`<button type="button" class="lg${S.hide[k]?' off':''}" style="--ac:var(--c-${k})" data-hl="${k}" aria-pressed="${hl===k}"><i></i>${esc(cn(k))}</button>`).join('');
-  document.getElementById('foot').innerHTML=`<span>${TRK} Track day</span><span><i class="okd"></i> Logged</span>${hasSv?'<span><i class="svd"></i> Synced activity</span><span><i class="hrm">HR</i> Easy run too hard</span>':''}<span><i class="gwm">!</i> Check this day (hard run next to leg day)</span><span>Tap a colour above to highlight those days.</span>`;
+  document.getElementById('foot').innerHTML=`<span>${TRK} Track day</span><span><i class="okd"></i> Logged</span>${hasSv?'<span><i class="svd"></i> Synced activity</span><span><i class="hrm">HR</i> Easy run too hard</span>':''}<span><i class="gwm">!</i> Check this day (hard run next to leg day)</span><span><i class="mpm mm2">M</i> ${esc(cn('mob'))} done</span><span><i class="mpm mp2">P</i> ${esc(cn('plyo'))} done</span><span><i class="mpm mm1">M</i> Partly done</span><span>Tap a colour above to highlight those days.</span>`;
 }
 
 function todayCard(){

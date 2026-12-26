@@ -12,6 +12,7 @@ My running and gym plan (7 Dec 2026 – Jan 2028) as a website on GitHub Pages.
 - A day can have up to 4 planned runs, each with its own type (easy, recovery, long, tempo, intervals, hills, time trial, race). Each synced run has a Session type too: by default it follows the plan (hard sessions go to the highest-heart-rate run, a long run to the longest), and you can change it. Only easy, recovery and long runs get the heart-rate check.
 - Days with several synced runs show a run picker that stays at the top while you scroll; only the picked run's details are shown. Other activities are folded into one line each.
 - Abs is a gym category of its own, on every Sunday by default (not on race days). Change this day lets you pick Abs on any day, and has a Plyo checkbox to add or remove a plyo session.
+- Calendar and week view mark mobility (M) and plyo (P) from the ticked checklists: filled = all done, outlined = partly done. The day's pills show ✓ or a count such as 4/9.
 - Change any day (Change this day): pick another gym session or run, set the km, or swap with another day. Without a change, a day takes the colour of the gym exercises you logged.
 - The log, settings and runs are **encrypted** with my passphrase (AES-GCM). The repository is public, but the data files on the `data` branch cannot be read without the passphrase.
 
