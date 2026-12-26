@@ -361,6 +361,33 @@ table.af td:first-child{color:var(--mute);white-space:nowrap}
 .isum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .icub{margin-left:auto;font-size:14px;min-height:38px}
 .svh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* main panel switch and weekly summary */
+.tbt{display:flex;gap:8px;flex-wrap:wrap}
+.mtabs{display:flex;width:max-content;max-width:100%;margin:-4px 0 12px}
+.wnav{margin-top:8px}
+.wnav .add{margin:0;min-height:38px;font-size:14px}
+.wst{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:6px;margin:12px 0}
+.wst .tile small{display:block;font-size:12.5px;color:var(--mute);line-height:1.3}
+.wst .tile small.cmp{color:var(--ink)}
+.wstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
+.wday{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);background:var(--cell);padding:6px 2px 8px;cursor:pointer;min-height:96px}
+.wday:disabled{opacity:.4;cursor:default}
+.wday .wdn{font-size:12px;color:var(--mute)}
+.wday b{font:700 22px/1 "Barlow Condensed",sans-serif}
+.wday.today b{background:var(--ink);color:var(--bg);padding:1px 5px}
+.wday.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+.wday .its{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;margin-top:4px}
+.wday em{font-style:normal;font-size:11.5px;color:var(--mute)}
+.sti{--ac:var(--ink);display:inline-grid;place-items:center;width:20px;height:20px;font:700 11px/1 Inter,sans-serif;font-style:normal}
+.sti.s-done{background:var(--ac);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.5)}
+.sti.s-part{box-shadow:inset 0 0 0 2px var(--ac);background:color-mix(in srgb,var(--ac) 25%,var(--bg));color:var(--ink)}
+.sti.s-miss{box-shadow:inset 0 0 0 2px #d63a3a;color:#d63a3a;background:var(--bg);text-decoration:line-through}
+.sti.s-plan{box-shadow:inset 0 0 0 1.5px var(--mute);color:var(--mute);background:var(--bg);opacity:.85}
+.wleg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.wleg .sti{width:16px;height:16px;font-size:9.5px}
+.wsh{font-size:26px;margin:20px 0 4px;border-top:2px solid var(--line);padding-top:12px}
+.wh4{font-size:14px;margin:12px 0 4px;color:var(--mute);font-weight:600}
+@media(max-width:600px){.wday{min-height:84px}.sti{width:17px;height:17px;font-size:10px}.wday b{font-size:19px}}
 /* several runs in a day */
 .runcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .runc.sm{grid-template-columns:minmax(0,1fr);padding:10px 12px}
@@ -1077,7 +1104,7 @@ function todayCard(){
   const a=acts(p,k), pr=prim(a);
   const t2=new Date(today.getFullYear(),today.getMonth(),today.getDate()+1), p2=plan(t2);
   el.style.setProperty('--ac',`var(--c-${pr.k})`);
-  el.innerHTML=`<p class="tl">Today · ${esc(ds)} · Week ${p.w}</p><h2>${esc(p.title)}</h2><div class="pills">${a.map(pill).join('')}</div>${pic(picFor(p,pr.k))}<div class="tm"><span>${p2?'Tomorrow: '+esc(acts(p2,key(t2)).filter(x=>x.k!=='mob'&&x.k!=='strava').map(x=>x.l).join(' + ')):''}</span><button type="button" class="btn pri" id="openToday">Open today</button></div>`;
+  el.innerHTML=`<p class="tl">Today · ${esc(ds)} · Week ${p.w}</p><h2>${esc(p.title)}</h2><div class="pills">${a.map(pill).join('')}</div>${pic(picFor(p,pr.k))}<div class="tm"><span>${p2?'Tomorrow: '+esc(acts(p2,key(t2)).filter(x=>x.k!=='mob'&&x.k!=='strava').map(x=>x.l).join(' + ')):''}</span><span class="tbt"><button type="button" class="btn" id="openWeek">This week</button><button type="button" class="btn pri" id="openToday">Open today</button></span></div>`;
 }
 
 /* ---------- day panel ---------- */
@@ -1547,17 +1574,98 @@ function wantOf(k){
   const q=plan(new Date(dkT(k)));
   return {gym:ov.gym||(b.tpl||'none'),runs:runSpec(q),ply:q.ply>0};
 }
+/* ---------- weekly summary ---------- */
+let mainView=LSg('wk-main')==='week'?'week':'day';
+const mvTabs=()=>`<div class="mtabs seg" role="group" aria-label="Show"><button type="button" data-mv="day" aria-pressed="${mainView==='day'}">Day</button><button type="button" data-mv="week" aria-pressed="${mainView==='week'}">Week summary</button></div>`;
+const hrsMin=s=>{s=Math.round(s/60);return Math.floor(s/60)+'h '+String(s%60).padStart(2,'0')+'m'};
+function weekStats(mon){
+  const R={inPlan:false,w:null,ph:'',kmP:0,kmR:0,runP:0,runD:0,runX:0,gymP:0,gymD:0,mobP:0,mobD:0,mobPart:0,plyP:0,plyD:0,sets:0,fail:0,prs:0,load:0,time:0,hot:0,easy:0,zones:[0,0,0,0,0],days:[],runs:[],gym:[],warn:[]};
+  for(let i=0;i<7;i++){
+    const d=addD(mon,i), k=key(d), p=planM(d), dl=log[k], sv=STR[k]||[], day={d,k,p,items:[]};R.days.push(day);
+    if(!p)continue;
+    R.inPlan=true;if(R.w==null){R.w=p.w;R.ph=p.ph}
+    const st=(pl,done,part)=>done?'done':part?'part':!pl?'':d<today?'miss':'plan';
+    /* runs */
+    const rs=sv.filter(isRun), nP=p.km?(p.runs||[]).length:0, nD=Math.max(rs.length,dl&&dl.run&&nP?nP:0);
+    R.runP+=nP;R.runD+=Math.min(nD,nP);R.runX+=Math.max(0,nD-nP);R.kmP+=p.km||0;R.kmR+=svRunKm(k);
+    if(nP||nD)day.items.push({ab:'R',c:nP?runCat(p):'strava',s:st(nP>0,nD>=nP&&nD>0,nD>0&&nD<nP),t:`Run: ${nP?p.runs.map(r=>KINDS[r.kind].s+' '+r.km+' km').join(' + '):'not planned'}${nD?` · ${nD} done, ${fmtKm(svRunKm(k))} km`:''}`});
+    const M=syncKinds(k,p);
+    for(const x of rs){R.runs.push({x,d,kind:M[x.id].kind});if(Array.isArray(x.zones)&&x.zones.length===5)x.zones.forEach((v,j)=>R.zones[j]+=v)}
+    R.hot+=hotRuns(k,p).length;R.easy+=easyRuns(k,p);
+    /* gym */
+    const ov=dl&&dl.ov, gP=ov&&ov.gym?ov.gym!=='none':!!p.base.tpl;
+    let hs=0,fs=0,pr=0,nx=0;
+    if(dl)for(const n in dl.sets){const L=dl.sets[n],h=L.filter(isHardSet);if(!h.length)continue;nx++;hs+=h.length;fs+=h.filter(x=>x.f).length;pr+=Object.keys(prMap(n,L,d.getTime()).M).length}
+    const gD=hs>0||sv.some(isGymAct);
+    R.gymP+=gP?1:0;R.gymD+=gD?1:0;R.sets+=hs;R.fail+=fs;R.prs+=pr;
+    if(gP||gD)day.items.push({ab:'G',c:p.tpl||p.base.tpl||'back',s:st(gP,gD),t:`Gym: ${p.did?'did '+p.did.join(', '):p.tpl?cn(p.tpl):cn(p.base.tpl||'back')}${hs?` · ${hs} hard sets`:''}`});
+    if(hs)R.gym.push({k,d,what:p.did?p.did.join(', '):cn(p.tpl||'back'),ex:nx,sets:hs,fail:fs,prs:pr});
+    /* mobility and plyo */
+    const md=mpDone(k,p);
+    if(p.mob){R.mobP++;if(md.m===2)R.mobD++;else if(md.m===1)R.mobPart++}
+    if(p.mob||md.m)day.items.push({ab:'M',c:'mob',s:st(!!p.mob,md.m===2,md.m===1),t:`${cn('mob')}${md.mt?`: ${md.mc} of ${md.mt} done`:''}`});
+    if(p.ply){R.plyP++;if(md.p===2)R.plyD++}
+    if(p.ply||md.p)day.items.push({ab:'P',c:'plyo',s:st(p.ply>0,md.p===2,md.p===1),t:`${cn('plyo')}${md.pt?`: ${md.pc} of ${md.pt} done`:''}`});
+    /* everything synced */
+    for(const x of sv){R.load+=x.load||0;R.time+=x.mov||0}
+    /* checks */
+    for(const w of guards(d))R.warn.push({d,h:esc(w)});
+    for(const o of hotRuns(k,p))R.warn.push({d,h:`Easy run too hard: ${Math.round(o.pct)}% of the time above ${EASY_HR} bpm${o.x.hr?` (avg HR ${o.x.hr})`:''}.`});
+    if(dl)for(const w of failInfo(k,dl,d))R.warn.push({d,h:w});
+  }
+  return R;
+}
+function weekSummary(){
+  const mon=addD(sel,-((sel.getDay()+6)%7)), end=addD(mon,6), A=weekStats(mon), B=weekStats(addD(mon,-7));
+  const f=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  let h=`<div class="dh"><p class="d">${A.w?'Week '+A.w+' · ':''}${esc(A.ph||'')}</p><h2>Week summary: ${f(mon)} – ${f(end)}</h2>
+  <div class="mrow wnav"><button type="button" class="add" data-wnav="-1" aria-label="Previous week">‹ Previous</button><button type="button" class="add" data-wnav="0">This week</button><button type="button" class="add" data-wnav="1" aria-label="Next week">Next ›</button></div></div>`;
+  if(!A.inPlan)return h+'<p class="empty-ex">This week is outside the plan.</p>';
+  const cmp=(a,b,fmt)=>{if(!B.inPlan||(!a&&!b))return '';const x=a-b;return x===0?'same as last week':`${x>0?'+':'−'}${fmt(Math.abs(x))} vs last week`};
+  const pct=(a,b)=>b?` (${Math.round(a/b*100)}%)`:'';
+  const T=[
+    ['Run km',`${fmtKm(A.kmR)} / ${fmtKm(A.kmP)}`,`ran / planned${pct(A.kmR,A.kmP)}`,cmp(A.kmR,B.kmR,v=>fmtKm(v)+' km')],
+    ['Runs',`${A.runD} / ${A.runP}`,A.runX?`+${A.runX} extra`:'done / planned',A.hot?`${A.hot} easy run${A.hot>1?'s':''} too hard`:A.easy?'easy runs at an easy heart rate':''],
+    ['Gym sessions',`${A.gymD} / ${A.gymP}`,'done / planned',''],
+    ['Hard sets',String(A.sets),`${A.fail} to failure${A.sets?` (${Math.round(A.fail/A.sets*100)}%)`:''} · ${A.prs} PR${A.prs===1?'':'s'}`,cmp(A.sets,B.sets,String)],
+    [cn('mob'),`${A.mobD} / ${A.mobP}`,A.mobPart?`${A.mobPart} partly done`:'days done / planned',''],
+    ...(A.plyP||A.plyD?[[cn('plyo'),`${A.plyD} / ${A.plyP}`,'sessions done / planned','']]:[]),
+    ['Training time',A.time?hrsMin(A.time):'0h 00m','all synced activities',cmp(A.time,B.time,hrsMin)],
+    ['Training load',String(Math.round(A.load)),'intervals.icu load',cmp(Math.round(A.load),Math.round(B.load),String)]];
+  h+=`<div class="wst">${T.map(t=>`<div class="tile"><span>${esc(t[0])}</span><b>${esc(t[1])}</b><small>${esc(t[2])}</small>${t[3]?`<small class="cmp">${esc(t[3])}</small>`:''}</div>`).join('')}</div>`;
+  /* day strip */
+  const dn=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  h+=`<div class="wstrip">${A.days.map((x,i)=>`<button type="button" class="wday${x.k===key(today)?' today':''}${x.k===key(sel)?' sel':''}" data-open="${x.k}"${x.p?'':' disabled'} aria-label="${esc(x.d.toDateString()+': '+(x.items.map(it=>it.t+' ('+({done:'done',part:'partly done',miss:'missed',plan:'planned'}[it.s]||'')+')').join('; ')||'rest'))}"><span class="wdn">${dn[i]}</span><b>${x.d.getDate()}</b><span class="its">${x.items.map(it=>`<i class="sti s-${it.s}" style="--ac:var(--c-${it.c})" title="${esc(it.t)}">${it.ab}</i>`).join('')||'<em>Rest</em>'}</span></button>`).join('')}</div>
+  <p class="mn wleg"><i class="sti s-done" style="--ac:var(--ink)">R</i> done <i class="sti s-part" style="--ac:var(--ink)">R</i> partly <i class="sti s-miss" style="--ac:var(--ink)">R</i> missed <i class="sti s-plan" style="--ac:var(--ink)">R</i> planned · R run, G gym, M ${esc(cn('mob').toLowerCase())}, P ${esc(cn('plyo').toLowerCase())}. Tap a day to open it.</p>`;
+  if(A.warn.length)h+=`<div class="gw" role="note"><b>Check this week</b><ul>${A.warn.map(w=>`<li><b>${esc(fmtD(w.d))}:</b> ${w.h}</li>`).join('')}</ul></div>`;
+  /* running */
+  h+=`<h3 class="wsh">Running</h3>${weekRuns()}`;
+  if(A.runs.length){
+    const tm=A.runs.reduce((a,r)=>a+(r.x.mov||0),0), km=A.runs.reduce((a,r)=>a+r.x.km,0), lg=A.runs.reduce((a,r)=>r.x.km>a.x.km?r:a);
+    h+=tableH([['Day',r=>fmtD(r.d)],['Session',r=>KINDS[r.kind].l],['km',r=>r.x.km.toFixed(2)],['Time',r=>r.x.mov?fmtDur(r.x.mov):''],['Pace',r=>r.x.km>0&&r.x.mov?fmtPace(r.x.mov/r.x.km):''],['Avg HR',r=>r.x.hr?String(r.x.hr):''],['>160',r=>{const z=r.x.zones,t=Array.isArray(z)?z.reduce((a,b)=>a+b,0):0;return t?Math.round((t-z[0])/t*100)+'%':''}],['Load',r=>r.x.load?String(r.x.load):'']],A.runs);
+    h+=`<p class="mn">${A.runs.length} run${A.runs.length>1?'s':''} · ${fmtKm(km)} km in ${hrsMin(tm)}${km>0&&tm?` · average ${fmtPace(tm/km)}/km`:''} · longest ${fmtKm(lg.x.km)} km (${esc(fmtD(lg.d))})</p>`;
+    const zt=A.zones.reduce((a,b)=>a+b,0);
+    if(zt)h+=`<h4 class="wh4">Run time in your plan's zones</h4><div class="zb">${A.zones.map((v,i)=>v>0?`<i style="width:${(v/zt*100).toFixed(1)}%;background:${ZN[i][2]}" title="${ZN[i][0]}"></i>`:'').join('')}</div><div class="zl">${A.zones.map((v,i)=>v>0?`<span><i style="background:${ZN[i][2]}"></i>${ZN[i][0]} ${ZN[i][1]}: ${hrsMin(v)} (${Math.round(v/zt*100)}%)</span>`:'').join('')}</div><p class="mn">${Math.round(A.zones[0]/zt*100)}% of your run time was easy (Z1, up to ${EASY_HR} bpm).</p>`;
+  }else h+=`<p class="mn">No synced runs this week yet.</p>`;
+  /* gym */
+  h+=`<h3 class="wsh">Gym</h3>`;
+  if(A.gym.length)h+=tableH([['Day',g=>fmtD(g.d)],['Worked',g=>g.what],['Exercises',g=>String(g.ex)],['Hard sets',g=>String(g.sets)],['To failure',g=>g.fail?String(g.fail):''],['PRs',g=>g.prs?String(g.prs):'']],A.gym);
+  else h+=`<p class="mn">No sets logged this week yet.</p>`;
+  h+=`<div class="wkr">${weekSetsHTML()}</div>`;
+  return h;
+}
 function detail(){
   PC=new Map();
+  if(mainView==='week'){det.innerHTML=mvTabs()+weekSummary();curEx=[];staleDet=false;PC=null;return}
   const p=plan(sel), k=key(sel), dl=log[k]||norm({});
   const ds=sel.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  if(!p){det.innerHTML=`<div class="dh"><p class="d">${esc(ds)}</p><h2>Outside the plan</h2></div>`;curEx=[];return}
+  if(!p){det.innerHTML=mvTabs()+`<div class="dh"><p class="d">${esc(ds)}</p><h2>Outside the plan</h2></div>`;curEx=[];PC=null;return}
   curEx=[...new Set(dl.extra.concat(Object.keys(dl.sets).filter(n=>dl.sets[n].length)))];
   const tabs=tabList(p,k,dl);
   const t=tabSel&&tabs.some(x=>x.id===tabSel)?tabSel:(tabs.some(x=>x.id===defTab(p))?defTab(p):'run');
   curTab=t;
   const tc=tabs.find(x=>x.id===t).c, a=acts(p,k);
-  let h=`<div class="dh"><p class="d">${esc(ds)} · Week ${p.w} · ${esc(p.ph)}${p.cut?' · easy week':''}</p><h2>${esc(p.title)}</h2><div class="pills">${a.map(pill).join('')}</div>${p.changed||p.did?`<p class="pln">Planned: <b>${esc(p.planTitle)}</b>${p.byYou?' · changed by you':p.changed?' · you logged a different session':''}</p>`:''}${p.track?`<p class="trk">${TRK}Track day: go to the track for this session.</p>`:''}${(g=>g.length?`<div class="gw" role="note"><b>Check this day</b><ul>${g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'')(guards(sel))}<button type="button" class="add chgb" id="chgDay" aria-expanded="${editDay}">${editDay?'Close':'Change this day'}</button>${editDay?chgHTML(p,dl):''}</div>`;
+  let h=mvTabs()+`<div class="dh"><p class="d">${esc(ds)} · Week ${p.w} · ${esc(p.ph)}${p.cut?' · easy week':''}</p><h2>${esc(p.title)}</h2><div class="pills">${a.map(pill).join('')}</div>${p.changed||p.did?`<p class="pln">Planned: <b>${esc(p.planTitle)}</b>${p.byYou?' · changed by you':p.changed?' · you logged a different session':''}</p>`:''}${p.track?`<p class="trk">${TRK}Track day: go to the track for this session.</p>`:''}${(g=>g.length?`<div class="gw" role="note"><b>Check this day</b><ul>${g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'')(guards(sel))}<button type="button" class="add chgb" id="chgDay" aria-expanded="${editDay}">${editDay?'Close':'Change this day'}</button>${editDay?chgHTML(p,dl):''}</div>`;
   if(p.notes.length)h+=`<details class="notes" id="notes"${(notesOpen??S.notes)?' open':''}><summary>Coach notes${p.changed?' (original plan)':''} (${p.notes.length})</summary><ul>${p.notes.map(n=>`<li>${n}</li>`).join('')}</ul></details>`;
   h+=`<div class="tabs" role="tablist" aria-label="Workout parts">${tabs.map(x=>`<button type="button" role="tab" id="tab-${x.id}" class="tab${x.none?' none':''}" style="--ac:var(--c-${x.c});--on:var(--o-${x.c})" aria-selected="${x.id===t}" aria-controls="tp" tabindex="${x.id===t?0:-1}" data-tab="${x.id}"><i></i>${x.l}${x.b!=null?`<b>${esc(x.b)}</b>`:''}</button>`).join('')}</div>`;
   h+=`<div class="tp" id="tp" role="tabpanel" aria-labelledby="tab-${t}" style="--ac:var(--c-${tc})">${t==='run'?runTab(p,k,dl):t==='gym'?gymTab(p,k,dl):t==='mob'?mobTab(p,k,dl):plyTab(p,k,dl)}</div><p class="st" id="st">${esc(statusMsg)}</p>`;
@@ -1610,7 +1718,8 @@ document.getElementById('wToday').addEventListener('click',()=>{if(today>=START&
 document.querySelector('.tools .seg').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b||S.view===b.dataset.view)return;S.view=b.dataset.view;saveS();renderAll()});
 document.getElementById('legend').addEventListener('click',e=>{const b=e.target.closest('[data-hl]');if(!b)return;hl=hl===b.dataset.hl?null:b.dataset.hl;cal();legend()});
 document.getElementById('todayCard').addEventListener('click',e=>{
-  if(e.target.id!=='openToday')return;
+  if(e.target.id!=='openToday'&&e.target.id!=='openWeek')return;
+  mainView=e.target.id==='openWeek'?'week':'day';LSs('wk-main',mainView);
   setSel(today>=START&&today<=END?new Date(today):new Date(START));
   render();if(S.view==='month')goM(mIdx(sel),true);
   det.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
@@ -1622,6 +1731,9 @@ det.addEventListener('click',e=>{
   const opt=e.target.closest('.cbl [role=option]');
   if(opt){cbxPick(opt);return}
   const k=key(sel), t=e.target.closest('button')||e.target;
+  if(t.dataset&&t.dataset.mv){mainView=t.dataset.mv;LSs('wk-main',mainView);detail();refocus(`[data-mv="${mainView}"]`);return}
+  if(t.dataset&&t.dataset.open){const [y,m,d2]=t.dataset.open.split('-').map(Number);setSel(new Date(y,m-1,d2));mainView='day';LSs('wk-main','day');render();if(S.view==='month')goM(mIdx(sel),true);det.scrollIntoView({block:'start'});return}
+  if(t.dataset&&t.dataset.wnav!=null){const n=+t.dataset.wnav;if(n)shiftWeek(n);else if(today>=START&&today<=END){setSel(new Date(today));render()}if(S.view==='month')goM(mIdx(sel),true);refocus(`[data-wnav="${n}"]`);return}
   if(t.id==='chgDay'){editDay=!editDay;detail();refocus('#chgDay');return}
   if(t.dataset&&'ovg' in t.dataset){
     snapOv([k]);const ov=Object.assign({},(log[k]&&log[k].ov)||{});

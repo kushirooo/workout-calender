@@ -13,6 +13,7 @@ My running and gym plan (7 Dec 2026 – Jan 2028) as a website on GitHub Pages.
 - Days with several synced runs show a run picker that stays at the top while you scroll; only the picked run's details are shown. Other activities are folded into one line each.
 - Abs is a gym category of its own, on every Sunday by default (not on race days). Change this day lets you pick Abs on any day, and has a Plyo checkbox to add or remove a plyo session.
 - Calendar and week view mark mobility (M) and plyo (P) from the ticked checklists: filled = all done, outlined = partly done. The day's pills show ✓ or a count such as 4/9.
+- Week summary: switch the main panel between Day and Week summary (or tap This week on the Today card). It shows run km and runs against the plan, gym sessions, hard sets, failure share and PRs, mobility and plyo, training time and load (each against last week), a Mon–Sun strip of done / partly done / missed sessions, the week's warnings, a runs table with time in zones, and the gym sessions with sets per muscle.
 - Change any day (Change this day): pick another gym session or run, set the km, or swap with another day. Without a change, a day takes the colour of the gym exercises you logged.
 - The log, settings and runs are **encrypted** with my passphrase (AES-GCM). The repository is public, but the data files on the `data` branch cannot be read without the passphrase.
 
